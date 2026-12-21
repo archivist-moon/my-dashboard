@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>문찬일의 데스크</title>
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <header class="top">
@@ -34,7 +34,13 @@
 
   <main id="board" class="board" hidden>
     <section class="panel" id="panel-cal">
-      <div class="panel-head"><h2>일정</h2><span class="muted">이번 주부터 3주 · 날짜를 누르면 자세히</span></div>
+      <div class="panel-head"><h2>일정</h2>
+        <div class="cal-nav">
+          <span id="cal-range" class="cal-range"></span>
+          <button type="button" class="nav-btn" aria-label="이전 주" id="cal-prev">◀</button>
+          <button type="button" class="nav-btn this" id="cal-this">이번 주</button>
+          <button type="button" class="nav-btn" aria-label="다음 주" id="cal-next">▶</button>
+        </div></div>
       <div class="panel-body" id="cal-body"></div>
     </section>
 
@@ -70,7 +76,7 @@
     </section>
   </main>
 
-  <script src="config.js?v=22"></script>
-  <script src="app.js?v=22"></script>
+  <script src="config.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

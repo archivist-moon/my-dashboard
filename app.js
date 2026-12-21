@@ -123,7 +123,7 @@ async function fetchEvents() {
   if (DEMO) return demoEvents();
   const list = await g("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader");
   const cals = (list.items || []).filter((c) => c.selected && !c.hidden);
-  const from = weekStart(new Date());
+  const from = calFirst();
   const to = addDays(from, CAL_WEEKS * 7);
   const per = await Promise.all(cals.map(async (c) => {
     const p = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "100" });
@@ -148,6 +148,36 @@ async function fetchEvents() {
 const CAL_WEEKS = 3;
 let calEvents = [];
 let calSel = null;
+let calShift = 0; // 이번 주에서 몇 주 앞(+)/뒤(-)를 보는지
+function calFirst() { return addDays(weekStart(new Date()), calShift * 7); }
+// 주 넘기기: n = -1(이전 주) · +1(다음 주) · 0(이번 주로)
+async function calMove(n) {
+  calShift = n === 0 ? 0 : calShift + n;
+  calEditing = null;
+  calSel = calShift === 0 ? dayKey(new Date()) : dayKey(calFirst());
+  updateCalNav();
+  if (DEMO) return reloadCal();
+  const navBtns = document.querySelectorAll(".cal-nav button");
+  navBtns.forEach((b) => { b.disabled = true; });
+  try { await reloadCal(); }
+  catch (e) { if (e instanceof AuthError) showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요."); }
+  finally { navBtns.forEach((b) => { b.disabled = false; }); }
+}
+// 고른 날짜가 보이도록 달력 위치를 옮김 (일정을 다른 주에 저장했을 때)
+function calShowDay(k) {
+  const diff = Math.round((weekStart(parseDay(k)) - weekStart(new Date())) / (7 * 86400000));
+  if (diff < calShift || diff >= calShift + CAL_WEEKS) calShift = diff;
+  calSel = k;
+  updateCalNav();
+}
+function updateCalNav() {
+  const a = calFirst(), b = addDays(a, CAL_WEEKS * 7 - 1);
+  const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+  const r = document.getElementById("cal-range");
+  if (r) r.textContent = (a.getFullYear() !== new Date().getFullYear() ? a.getFullYear() + ". " : "") + `${md(a)} ~ ${md(b)}`;
+  const t = document.getElementById("cal-this");
+  if (t) t.classList.toggle("on", calShift === 0);
+}
 function weekStart(d) { const s = startOfDay(d); return new Date(s.getFullYear(), s.getMonth(), s.getDate() - s.getDay()); }
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 function eventsOn(day) {
@@ -161,7 +191,7 @@ function renderEvents(events) {
   calEvents = events;
   const today = startOfDay(new Date());
   const now = new Date();
-  const first = weekStart(today);
+  const first = calFirst();
   if (!calSel || parseDay(calSel) < first || parseDay(calSel) >= addDays(first, CAL_WEEKS * 7)) calSel = dayKey(today);
 
   const head = el("div", { class: "cal-head" }, WD.map((w, i) => el("div", { class: "cal-wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w)));
@@ -356,7 +386,7 @@ function calForm(state) {
     msg.textContent = "저장하는 중…";
     try {
       await saveEvent(ev, { summary, location: loc.value.trim(), start, end, allDay: all.checked });
-      calSel = sDate.value;
+      calShowDay(sDate.value);
       calEditing = null;
       await reloadCal();
     } catch (err) {
@@ -800,6 +830,11 @@ function updateSummary() {
 
 let lastLoad = 0;
 let loading = false;
+
+$("cal-prev").addEventListener("click", () => calMove(-1));
+$("cal-this").addEventListener("click", () => calMove(0));
+$("cal-next").addEventListener("click", () => calMove(1));
+updateCalNav();
 
 async function loadAll() {
   if (loading) return;

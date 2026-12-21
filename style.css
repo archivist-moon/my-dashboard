@@ -308,3 +308,11 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .cal-msg:empty { display: none; }
 .cal-form.reauth p { margin: 0; font-size: 14px; }
 .time-pick { display: inline-flex; gap: 4px; }
+
+/* 달력 주 넘기기 */
+.cal-nav { display: flex; align-items: center; gap: 4px; }
+.cal-range { font-size: 13px; font-weight: 600; margin-right: 6px; color: var(--cal-band-text); }
+.nav-btn { border: 1px solid color-mix(in srgb, var(--cal-band-text) 30%, transparent); background: var(--panel); color: var(--cal-band-text); border-radius: 7px; font-size: 12px; padding: 3px 9px; cursor: pointer; }
+.nav-btn:hover { border-color: var(--cal-band-text); }
+.nav-btn:disabled { opacity: .5; cursor: wait; }
+.nav-btn.this.on { opacity: .55; }
