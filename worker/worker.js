@@ -15,6 +15,7 @@ const SCOPES = [
   "email",
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/drive.file",
 ].join(" ");
 
@@ -100,7 +101,7 @@ async function authCallback(url, env) {
   else if (!(await env.DASH.get("refresh_token"))) {
     return html("구글이 장기 토큰을 주지 않았습니다. 구글 계정 설정에서 이 앱의 권한을 지운 뒤 다시 로그인해 주세요.", 400);
   }
-  await cacheAccess(env, tok.access_token, tok.expires_in);
+  await cacheAccess(env, tok.access_token, tok.expires_in, tok.scope);
 
   const once = randomId();
   await env.DASH.put("once:" + once, "1", { expirationTtl: 120 });
@@ -124,7 +125,7 @@ async function apiToken(request, env) {
   if (!(await checkSession(request, env))) return json({ error: "no_session" }, 401);
 
   const cached = await env.DASH.get("access", "json");
-  if (cached && cached.exp > Date.now() + 120_000) return json({ access_token: cached.token, expires_at: cached.exp });
+  if (cached && cached.exp > Date.now() + 120_000) return json({ access_token: cached.token, expires_at: cached.exp, scope: cached.scope || "" });
 
   const refresh = await env.DASH.get("refresh_token");
   if (!refresh) return json({ error: "reauth" }, 401);
@@ -143,8 +144,8 @@ async function apiToken(request, env) {
     if (tok.error === "invalid_grant") await env.DASH.delete("refresh_token");
     return json({ error: "reauth" }, 401);
   }
-  const exp = await cacheAccess(env, tok.access_token, tok.expires_in);
-  return json({ access_token: tok.access_token, expires_at: exp });
+  const exp = await cacheAccess(env, tok.access_token, tok.expires_in, tok.scope);
+  return json({ access_token: tok.access_token, expires_at: exp, scope: tok.scope || "" });
 }
 
 async function authLogout(request, env) {
@@ -162,9 +163,9 @@ function bearer(request) {
   const h = request.headers.get("Authorization") || "";
   return h.startsWith("Bearer ") ? h.slice(7).trim() : null;
 }
-async function cacheAccess(env, token, expiresIn) {
+async function cacheAccess(env, token, expiresIn, scope) {
   const exp = Date.now() + (expiresIn || 3600) * 1000;
-  await env.DASH.put("access", JSON.stringify({ token, exp }), { expirationTtl: Math.max(60, (expiresIn || 3600) - 60) });
+  await env.DASH.put("access", JSON.stringify({ token, exp, scope: scope || "" }), { expirationTtl: Math.max(60, (expiresIn || 3600) - 60) });
   return exp;
 }
 function randomId() {

@@ -61,6 +61,8 @@ function panelError(id, msg, retry) {
 class AuthError extends Error {}
 let session = localStorage.getItem("dash.session");
 let tokenCache = null;
+let tokenScope = "";
+const canWriteCal = () => DEMO || tokenScope.includes("auth/calendar.events") || /auth\/calendar(\s|$)/.test(tokenScope);
 
 async function getToken() {
   if (tokenCache && tokenCache.exp > Date.now() + 60_000) return tokenCache.token;
@@ -69,6 +71,7 @@ async function getToken() {
   if (!r.ok) throw new Error("보조 서버 응답 오류 " + r.status);
   const j = await r.json();
   tokenCache = { token: j.access_token, exp: j.expires_at };
+  tokenScope = j.scope || "";
   return j.access_token;
 }
 
@@ -126,14 +129,18 @@ async function fetchEvents() {
     const p = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "100" });
     try {
       const r = await g(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.id)}/events?` + p);
-      return (r.items || []).map((e) => ({ e, color: c.backgroundColor }));
+      const writable = c.accessRole === "owner" || c.accessRole === "writer";
+      return (r.items || []).map((e) => ({ e, color: c.backgroundColor, calId: c.id, writable }));
     } catch { return []; }
   }));
-  return per.flat().filter(({ e }) => e.status !== "cancelled").map(({ e, color }) => {
+  return per.flat().filter(({ e }) => e.status !== "cancelled").map(({ e, color, calId, writable }) => {
     const allDay = !!e.start.date;
     const start = allDay ? parseDay(e.start.date) : new Date(e.start.dateTime);
     const end = allDay ? parseDay(e.end.date) : new Date(e.end.dateTime);
-    return { title: e.summary || "(제목 없음)", start, end, allDay, location: e.location || "", link: e.htmlLink, color };
+    return {
+      id: e.id, calId, title: e.summary || "(제목 없음)", rawTitle: e.summary || "", start, end, allDay, location: e.location || "", link: e.htmlLink, color,
+      recurring: !!e.recurringEventId, editable: writable && (!e.eventType || e.eventType === "default"),
+    };
   });
 }
 
@@ -180,26 +187,169 @@ function renderEvents(events) {
       el("div", { class: "cal-more", hidden: true })));
   }
 
-  // 고른 날의 자세한 일정
+  // 고른 날의 자세한 일정 (+ 일정 추가 · 수정 · 삭제)
   const sel = parseDay(calSel);
   const selList = eventsOn(sel);
-  const detail = [el("div", { class: "day" + (calSel === dayKey(today) ? " today" : "") }, dayLabel(sel))];
-  if (!selList.length) detail.push(el("div", { class: "empty" }, "일정이 없습니다."));
-  for (const ev of selList) {
-    const past = !ev.allDay && ev.end < now;
-    const time = ev.allDay ? "종일" : ev.start < sel ? "계속" : hhmm(ev.start);
-    const color = /^#[0-9a-f]{6}$/i.test(ev.color || "") ? ev.color : null;
-    const link = safeUrl(ev.link);
-    detail.push(el("div", { class: "event" + (past ? " past" : "") },
-      el("span", { class: "time" }, time),
-      el("span", { class: "dot", style: color ? `background:${color}` : null }),
-      el("span", { class: "title" },
-        link ? el("a", { href: link, target: "_blank", rel: "noopener" }, ev.title) : ev.title,
-        ev.location ? el("span", { class: "loc" }, ev.location) : null)));
+  const detail = [el("div", { class: "day-head" },
+    el("div", { class: "day" + (calSel === dayKey(today) ? " today" : "") }, dayLabel(sel)),
+    calEditing ? null : el("button", { class: "btn small-btn", type: "button", onclick: () => openCalForm({ mode: "new" }) }, "+ 일정 추가"))];
+  if (calEditing) detail.push(calForm(calEditing));
+  else {
+    if (!selList.length) detail.push(el("div", { class: "empty" }, "일정이 없습니다."));
+    for (const ev of selList) {
+      const past = !ev.allDay && ev.end < now;
+      const time = ev.allDay ? "종일" : ev.start < sel ? "계속" : hhmm(ev.start);
+      const color = /^#[0-9a-f]{6}$/i.test(ev.color || "") ? ev.color : null;
+      const link = safeUrl(ev.link);
+      detail.push(el("div", { class: "event" + (past ? " past" : "") },
+        el("span", { class: "time" }, time),
+        el("span", { class: "dot", style: color ? `background:${color}` : null }),
+        el("span", { class: "title" },
+          link ? el("a", { href: link, target: "_blank", rel: "noopener" }, ev.title) : ev.title,
+          ev.location ? el("span", { class: "loc" }, ev.location) : null),
+        ev.editable ? el("span", { class: "acts" },
+          el("button", { class: "act", type: "button", onclick: () => openCalForm({ mode: "edit", ev }) }, "수정"),
+          el("button", { class: "act del", type: "button", onclick: () => deleteEvent(ev) }, "삭제")) : null));
+    }
   }
   setBody("cal-body", head, el("div", { class: "cal-grid" }, cells), el("div", { class: "cal-detail" }, detail));
   fitCal();
   return eventsOn(today).length;
+}
+
+// ---------- 일정 추가 · 수정 · 삭제 (구글 캘린더에 바로 반영) ----------
+let calEditing = null; // null | { mode: "new" } | { mode: "edit", ev } | { mode: "reauth" }
+function openCalForm(state) {
+  calEditing = canWriteCal() ? state : { mode: "reauth" };
+  renderEvents(calEvents);
+  const f = document.querySelector(".cal-form input[type=text]");
+  if (f) f.focus();
+}
+function closeCalForm() { calEditing = null; renderEvents(calEvents); }
+function tzOffset(d) {
+  const m = -d.getTimezoneOffset();
+  return (m >= 0 ? "+" : "-") + pad(Math.floor(Math.abs(m) / 60)) + ":" + pad(Math.abs(m) % 60);
+}
+function isoLocal(day, time) {
+  const d = new Date(`${day}T${time}:00`);
+  return `${day}T${time}:00${tzOffset(d)}`;
+}
+
+function calForm(state) {
+  if (state.mode === "reauth") {
+    return el("div", { class: "cal-form reauth" },
+      el("p", {}, "대시보드에서 일정을 추가·수정하려면 구글 캘린더 '쓰기' 권한을 한 번 더 허락해야 합니다. 한 기기에서 한 번만 하면 모든 기기에 적용됩니다."),
+      el("div", { class: "row" },
+        el("button", { class: "btn primary", type: "button", onclick: () => { location.href = WORKER + "/auth/start"; } }, "구글에서 권한 허락하기"),
+        el("button", { class: "btn", type: "button", onclick: closeCalForm }, "취소")));
+  }
+  const ev = state.ev;
+  const now = new Date();
+  let sd = calSel, st = "09:00", ed = calSel, et = "10:00", allDay = false;
+  if (ev) {
+    allDay = ev.allDay;
+    sd = dayKey(ev.start);
+    ed = ev.allDay ? dayKey(addDays(ev.end, -1)) : dayKey(ev.end);
+    if (ed < sd) ed = sd;
+    if (!ev.allDay) { st = hhmm(ev.start); et = hhmm(ev.end); }
+  } else if (calSel === dayKey(now)) {
+    const h = Math.min(now.getHours() + 1, 23);
+    st = `${pad(h)}:00`; et = `${pad(Math.min(h + 1, 23))}:${h + 1 > 23 ? "59" : "00"}`;
+  }
+  const title = el("input", { type: "text", value: ev ? ev.rawTitle : "", placeholder: "일정 제목", maxlength: "200", "aria-label": "일정 제목" });
+  const all = el("input", { type: "checkbox", checked: allDay, "aria-label": "종일" });
+  const sDate = el("input", { type: "date", value: sd, "aria-label": "시작 날짜" });
+  const sTime = el("input", { type: "time", value: st, "aria-label": "시작 시간" });
+  const eDate = el("input", { type: "date", value: ed, "aria-label": "끝 날짜" });
+  const eTime = el("input", { type: "time", value: et, "aria-label": "끝 시간" });
+  const loc = el("input", { type: "text", value: ev ? ev.location : "", placeholder: "장소 (선택)", maxlength: "200", "aria-label": "장소" });
+  const msg = el("div", { class: "cal-msg" });
+  const syncAll = () => { sTime.hidden = eTime.hidden = all.checked; };
+  all.addEventListener("change", syncAll);
+  syncAll();
+  sDate.addEventListener("change", () => { if (eDate.value < sDate.value) eDate.value = sDate.value; });
+  const saveBtn = el("button", { class: "btn primary", type: "submit" }, ev ? "저장" : "추가");
+  const form = el("form", { class: "cal-form" },
+    el("div", { class: "row" }, title, loc),
+    el("div", { class: "row" }, el("label", { class: "chk" }, all, "종일"), sDate, sTime, el("span", { class: "lbl" }, "~"), eDate, eTime),
+    ev && ev.recurring ? el("div", { class: "note" }, "반복 일정입니다. 이 날짜의 일정만 바뀝니다.") : null,
+    msg,
+    el("div", { class: "row" }, saveBtn, el("button", { class: "btn", type: "button", onclick: closeCalForm }, "취소")));
+  form.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCalForm(); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const summary = title.value.trim();
+    if (!summary) { msg.textContent = "제목을 적어 주세요."; return title.focus(); }
+    if (!sDate.value || !eDate.value) { msg.textContent = "날짜를 골라 주세요."; return; }
+    let start, end;
+    if (all.checked) {
+      if (eDate.value < sDate.value) { msg.textContent = "끝 날짜가 시작 날짜보다 빠릅니다."; return; }
+      start = { date: sDate.value };
+      end = { date: dayKey(addDays(parseDay(eDate.value), 1)) };
+    } else {
+      if (!sTime.value || !eTime.value) { msg.textContent = "시간을 적어 주세요."; return; }
+      start = { dateTime: isoLocal(sDate.value, sTime.value) };
+      end = { dateTime: isoLocal(eDate.value, eTime.value) };
+      if (new Date(end.dateTime) <= new Date(start.dateTime)) { msg.textContent = "끝 시간이 시작 시간보다 늦어야 합니다."; return; }
+    }
+    saveBtn.disabled = true;
+    msg.textContent = "저장하는 중…";
+    try {
+      await saveEvent(ev, { summary, location: loc.value.trim(), start, end, allDay: all.checked });
+      calSel = sDate.value;
+      calEditing = null;
+      await reloadCal();
+    } catch (err) {
+      saveBtn.disabled = false;
+      if (err instanceof AuthError) return showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+      if (err.status === 403) { calEditing = { mode: "reauth" }; return renderEvents(calEvents); }
+      msg.textContent = "저장하지 못했습니다. 잠시 뒤 다시 해 주세요. (" + err.message + ")";
+    }
+  });
+  return form;
+}
+
+const CAL_API = "https://www.googleapis.com/calendar/v3/calendars/";
+async function saveEvent(ev, v) {
+  if (DEMO) {
+    const start = v.allDay ? parseDay(v.start.date) : new Date(v.start.dateTime);
+    const end = v.allDay ? parseDay(v.end.date) : new Date(v.end.dateTime);
+    const data = { title: v.summary, rawTitle: v.summary, start, end, allDay: v.allDay, location: v.location };
+    if (ev) Object.assign(ev, data);
+    else calEvents.push({ id: uid(), calId: "demo", link: null, color: "#2563eb", recurring: false, editable: true, ...data });
+    return;
+  }
+  const body = { summary: v.summary, location: v.location };
+  if (ev) {
+    // 종일 ↔ 시간 일정 전환이 되도록 반대쪽 칸은 비움
+    body.start = v.allDay ? { date: v.start.date, dateTime: null, timeZone: null } : { dateTime: v.start.dateTime, date: null };
+    body.end = v.allDay ? { date: v.end.date, dateTime: null, timeZone: null } : { dateTime: v.end.dateTime, date: null };
+    await gjson(`${CAL_API}${encodeURIComponent(ev.calId)}/events/${encodeURIComponent(ev.id)}`, "PATCH", body);
+  } else {
+    body.start = v.start;
+    body.end = v.end;
+    await gjson(`${CAL_API}primary/events`, "POST", body);
+  }
+}
+
+async function deleteEvent(ev) {
+  if (!canWriteCal()) return openCalForm({ mode: "reauth" });
+  const when = ev.allDay ? dayLabel(ev.start) : `${dayLabel(ev.start)} ${hhmm(ev.start)}`;
+  if (!confirm(`'${ev.title}' (${when}) 일정을 구글 캘린더에서 지울까요?` + (ev.recurring ? "\n반복 일정은 이 날짜 것만 지워집니다." : ""))) return;
+  try {
+    if (DEMO) calEvents = calEvents.filter((x) => x !== ev);
+    else await g(`${CAL_API}${encodeURIComponent(ev.calId)}/events/${encodeURIComponent(ev.id)}`, { method: "DELETE" });
+    await reloadCal();
+  } catch (err) {
+    if (err instanceof AuthError) return showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+    if (err.status === 403) return openCalForm({ mode: "reauth" });
+    alert("지우지 못했습니다: " + err.message);
+  }
+}
+
+async function reloadCal() {
+  counts.events = renderEvents(DEMO ? calEvents : await fetchEvents());
+  updateSummary();
 }
 
 // 칸에 들어가는 만큼만 일정을 보이고 나머지는 '+n'으로 (넓은 화면은 칸 높이에 맞춤, 좁은 화면은 3개까지)
@@ -601,9 +751,9 @@ async function loadAll() {
     $("btn-logout").hidden = DEMO;
     const now = new Date();
     $("today-title").textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${WD[now.getDay()]}요일`;
-    setBody("cal-body", el("div", { class: "loading" }, "일정을 불러오는 중…"));
+    if (!calEditing) setBody("cal-body", el("div", { class: "loading" }, "일정을 불러오는 중…"));
 
-    const cal = fetchEvents().then((ev) => { counts.events = renderEvents(ev); }).catch((e) => {
+    const cal = (calEditing ? Promise.resolve(null) : fetchEvents()).then((ev) => { if (ev) counts.events = renderEvents(ev); }).catch((e) => {
       if (e instanceof AuthError) throw e;
       panelError("cal-body", "일정을 불러오지 못했습니다.", loadAll);
     });
@@ -628,12 +778,12 @@ async function loadAll() {
 function demoEvents() {
   const t = startOfDay(new Date());
   const at = (dd, h, m) => new Date(t.getTime() + dd * 86400000 + (h * 60 + m) * 60000);
-  const ev = (title, s, e, extra = {}) => ({ title, start: s, end: e, allDay: false, location: "", link: null, color: "#2563eb", ...extra });
+  const ev = (title, s, e, extra = {}) => ({ id: uid(), calId: "demo", title, rawTitle: title, start: s, end: e, allDay: false, location: "", link: null, color: "#2563eb", recurring: false, editable: true, ...extra });
   return [
     ev("주간 업무 회의", at(0, 9, 30), at(0, 10, 30), { location: "3층 회의실" }),
     ev("점심 약속", at(0, 12, 0), at(0, 13, 0), { color: "#16a34a" }),
     ev("보고서 검토", at(0, 15, 0), at(0, 16, 0)),
-    { title: "휴가", start: at(2, 0, 0), end: at(3, 0, 0), allDay: true, location: "", link: null, color: "#f59e0b" },
+    ev("휴가", at(2, 0, 0), at(3, 0, 0), { allDay: true, color: "#f59e0b" }),
     ev("외부 교육", at(1, 14, 0), at(1, 17, 0), { location: "교육장", color: "#9333ea" }),
     ev("치과 예약", at(4, 18, 30), at(4, 19, 0), { color: "#16a34a" }),
     ev("기록관리 세미나", at(8, 10, 0), at(8, 12, 0), { color: "#9333ea" }),

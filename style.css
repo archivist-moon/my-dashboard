@@ -286,3 +286,24 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
   .title-row .summary { margin: 2px 0 0; flex-basis: 100%; }
   .top-actions { margin-left: auto; }
 }
+
+/* 일정 추가 · 수정 */
+.day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 16px; }
+.small-btn { font-size: 12px; padding: 3px 10px; }
+.event .acts { flex: none; display: flex; gap: 4px; margin-left: auto; }
+.event .act { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 6px; font-size: 12px; padding: 2px 7px; cursor: pointer; }
+.event .act:hover { color: var(--accent); border-color: var(--accent); }
+.event .act.del:hover { color: var(--danger); border-color: var(--danger); }
+.cal-form { display: flex; flex-direction: column; gap: 8px; padding: 6px 16px 12px; }
+.cal-form .row > input[type=text] { flex: 1 1 200px; min-width: 0; }
+.cal-form input[type=text], .cal-form input[type=date], .cal-form input[type=time] { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel); font: inherit; color: inherit; }
+.cal-form .row:first-child > input[type=text]:first-child { border-color: var(--accent); flex-grow: 2; }
+.cal-form .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cal-form .lbl { font-size: 13px; color: var(--muted); }
+.cal-form .chk { margin-right: 6px; }
+@media (min-width: 1200px) { .cal-detail:has(.cal-form) { max-height: 45%; } }
+.cal-form .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.cal-form .note { font-size: 12px; color: var(--warn); }
+.cal-msg { font-size: 13px; color: var(--danger); min-height: 0; }
+.cal-msg:empty { display: none; }
+.cal-form.reauth p { margin: 0; font-size: 14px; }
