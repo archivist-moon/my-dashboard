@@ -1017,3 +1017,8 @@ function wire() {
   if (!session) return showLogin();
   loadAll();
 })();
+
+// 휴대폰 홈 화면에 앱으로 설치할 수 있게
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
