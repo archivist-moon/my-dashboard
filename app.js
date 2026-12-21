@@ -144,7 +144,7 @@ async function fetchEvents() {
   });
 }
 
-// 이번 주 일요일부터 4주를 달력으로 보여 줌
+// 이번 주 월요일부터 4주를 달력으로 보여 줌
 const CAL_WEEKS = 4;
 let calEvents = [];
 let calSel = null;
@@ -178,7 +178,7 @@ function updateCalNav() {
   const t = document.getElementById("cal-this");
   if (t) t.classList.toggle("on", calShift === 0);
 }
-function weekStart(d) { const s = startOfDay(d); return new Date(s.getFullYear(), s.getMonth(), s.getDate() - s.getDay()); }
+function weekStart(d) { const s = startOfDay(d); return new Date(s.getFullYear(), s.getMonth(), s.getDate() - (s.getDay() + 6) % 7); }
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 function eventsOn(day) {
   const next = addDays(day, 1);
@@ -194,7 +194,7 @@ function renderEvents(events) {
   const first = calFirst();
   if (!calSel || parseDay(calSel) < first || parseDay(calSel) >= addDays(first, CAL_WEEKS * 7)) calSel = dayKey(today);
 
-  const head = el("div", { class: "cal-head" }, WD.map((w, i) => el("div", { class: "cal-wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w)));
+  const head = el("div", { class: "cal-head" }, [1, 2, 3, 4, 5, 6, 0].map((i) => el("div", { class: "cal-wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, WD[i])));
   const cells = [];
   for (let i = 0; i < CAL_WEEKS * 7; i++) {
     const d = addDays(first, i);
