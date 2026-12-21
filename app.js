@@ -245,22 +245,33 @@ function durLabel(m) {
   const h = m / 60;
   return Number.isInteger(h) ? `${h}시간` : Number.isInteger(h * 2) ? `${h}시간` : `${Math.floor(h)}시간 ${m % 60}분`;
 }
-function setTimeOption(sel, v) {
-  if (![...sel.options].some((o) => o.value === v)) {
-    const o = el("option", { value: v }, timeLabel(v));
-    const after = [...sel.options].find((x) => x.value > v);
-    sel.insertBefore(o, after || null);
-  }
-  sel.value = v;
-}
-function timeSelect(value, label) {
-  const sel = el("select", { class: "time-sel", "aria-label": label });
-  for (let m = 0; m < 24 * 60; m += 15) {
-    const v = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-    sel.append(el("option", { value: v }, timeLabel(v)));
-  }
-  setTimeOption(sel, value);
-  return sel;
+// 시간 고르기: [오전/오후] + [12:00 ~ 11:45, 15분 단위] 두 칸. value는 "HH:MM"(24시간)
+function timePicker(value, label) {
+  const ap = el("select", { class: "time-sel ap", "aria-label": label + " 오전/오후" },
+    el("option", { value: "0" }, "오전"), el("option", { value: "720" }, "오후"));
+  const hm = el("select", { class: "time-sel hm", "aria-label": label });
+  const hmText = (m) => `${Math.floor(m / 60) === 0 ? 12 : Math.floor(m / 60)}:${pad(m % 60)}`;
+  for (let m = 0; m < 720; m += 15) hm.append(el("option", { value: String(m) }, hmText(m)));
+  const node = el("span", { class: "time-pick" }, ap, hm);
+  const p = {
+    node,
+    get value() { const t = Number(ap.value) + Number(hm.value); return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; },
+    set value(v) {
+      const [h, mi] = v.split(":").map(Number);
+      const t = h * 60 + mi;
+      ap.value = t >= 720 ? "720" : "0";
+      const r = String(t % 720);
+      if (![...hm.options].some((o) => o.value === r)) {
+        const after = [...hm.options].find((o) => Number(o.value) > Number(r));
+        hm.insertBefore(el("option", { value: r }, hmText(Number(r))), after || null);
+      }
+      hm.value = r;
+    },
+    // 각 시:분 칸 옆에 길이 표시 (fn이 분 → 글자 또는 "")
+    label(fn) { for (const o of hm.options) { const t = Number(ap.value) + Number(o.value); const extra = fn ? fn(t) : ""; o.textContent = hmText(Number(o.value)) + (extra ? ` (${extra})` : ""); } },
+  };
+  p.value = value;
+  return p;
 }
 
 function calForm(state) {
@@ -289,12 +300,12 @@ function calForm(state) {
   const title = el("input", { type: "text", value: ev ? ev.rawTitle : "", placeholder: "일정 제목", maxlength: "200", "aria-label": "일정 제목" });
   const all = el("input", { type: "checkbox", checked: allDay, "aria-label": "종일" });
   const sDate = el("input", { type: "date", value: sd, "aria-label": "시작 날짜" });
-  const sTime = timeSelect(st, "시작 시간");
+  const sTime = timePicker(st, "시작 시간");
   const eDate = el("input", { type: "date", value: ed, "aria-label": "끝 날짜" });
-  const eTime = timeSelect(et, "끝 시간");
+  const eTime = timePicker(et, "끝 시간");
   const loc = el("input", { type: "text", value: ev ? ev.location : "", placeholder: "장소 (선택)", maxlength: "200", "aria-label": "장소" });
   const msg = el("div", { class: "cal-msg" });
-  const syncAll = () => { sTime.hidden = eTime.hidden = all.checked; };
+  const syncAll = () => { sTime.node.hidden = eTime.node.hidden = all.checked; };
   all.addEventListener("change", syncAll);
   syncAll();
   // 구글 캘린더처럼: 시작을 옮기면 길이(기간)를 그대로 두고 끝도 같이 옮김, 끝 목록에는 길이를 함께 표시
@@ -303,27 +314,24 @@ function calForm(state) {
   const moveEnd = () => {
     const end = new Date(new Date(`${sDate.value}T${sTime.value}:00`).getTime() + dur * 60000);
     eDate.value = dayKey(end);
-    setTimeOption(eTime, hhmm(end));
+    eTime.value = hhmm(end);
     labelDurations();
   };
   const labelDurations = () => {
     const sameDay = eDate.value === sDate.value;
-    const base = toMin(sDate.value, sTime.value);
-    for (const o of eTime.options) {
-      const m = toMin(eDate.value, o.value) - base;
-      o.textContent = timeLabel(o.value) + (sameDay && m > 0 ? ` (${durLabel(m)})` : "");
-    }
+    const [sh, sm] = sTime.value.split(":").map(Number);
+    eTime.label((t) => (sameDay && t > sh * 60 + sm ? durLabel(t - (sh * 60 + sm)) : ""));
   };
   const remember = () => { const m = toMin(eDate.value, eTime.value) - toMin(sDate.value, sTime.value); if (m > 0) dur = m; labelDurations(); };
   sDate.addEventListener("change", moveEnd);
-  sTime.addEventListener("change", moveEnd);
+  sTime.node.addEventListener("change", moveEnd);
   eDate.addEventListener("change", remember);
-  eTime.addEventListener("change", remember);
+  eTime.node.addEventListener("change", remember);
   labelDurations();
   const saveBtn = el("button", { class: "btn primary", type: "submit" }, ev ? "저장" : "추가");
   const form = el("form", { class: "cal-form" },
     el("div", { class: "row" }, title, loc),
-    el("div", { class: "row" }, el("label", { class: "chk" }, all, "종일"), sDate, sTime, el("span", { class: "lbl" }, "~"), eDate, eTime),
+    el("div", { class: "row" }, el("label", { class: "chk" }, all, "종일"), sDate, sTime.node, el("span", { class: "lbl" }, "~"), eDate, eTime.node),
     ev && ev.recurring ? el("div", { class: "note" }, "반복 일정입니다. 이 날짜의 일정만 바뀝니다.") : null,
     msg,
     el("div", { class: "row" }, saveBtn, el("button", { class: "btn", type: "button", onclick: closeCalForm }, "취소")));

@@ -307,3 +307,4 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .cal-msg { font-size: 13px; color: var(--danger); min-height: 0; }
 .cal-msg:empty { display: none; }
 .cal-form.reauth p { margin: 0; font-size: 14px; }
+.time-pick { display: inline-flex; gap: 4px; }
