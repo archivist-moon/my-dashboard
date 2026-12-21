@@ -93,9 +93,10 @@ a:hover { text-decoration: underline; }
 .todo .due.over { color: var(--danger); font-weight: 600; }
 .todo .due.soon { color: var(--warn); font-weight: 600; }
 .todo .src { font-size: 12px; margin-left: 6px; }
-.todo .del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; visibility: hidden; }
-.todo:hover .del, .todo:focus-within .del { visibility: visible; }
-@media (hover: none) { .todo .del { visibility: visible; } }
+.todo .acts { flex: none; display: flex; gap: 4px; }
+.todo .act { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 6px; font-size: 12px; padding: 2px 7px; cursor: pointer; white-space: nowrap; }
+.todo .act:hover { color: var(--accent); border-color: var(--accent); }
+.todo .act.del:hover { color: var(--danger); border-color: var(--danger); }
 .todo.done .txt { color: var(--done); text-decoration: line-through; }
 .done-toggle { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 16px; color: var(--muted); cursor: pointer; font-size: 13px; }
 
@@ -127,8 +128,10 @@ a:hover { text-decoration: underline; }
 .cat { flex: none; font-size: 11px; padding: 1px 6px; border-radius: 999px; margin-top: 2px; }
 .cat-work.cat { background: var(--work-soft); color: var(--work); }
 .cat-home.cat { background: var(--home-soft); color: var(--home); }
-.todo .txt.editing { display: flex; flex-direction: column; gap: 4px; }
-.todo .edit-row { display: flex; gap: 4px; }
+.todo .edit-box { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.todo .edit-box > input { width: 100%; border: 1px solid var(--accent); border-radius: 6px; padding: 4px 8px; background: var(--panel); }
+.todo .edit-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.todo .edit-row .btn { font-size: 12px; padding: 3px 10px; }
 .todo .edit-row input, .todo .edit-row select { border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; background: var(--panel); }
 .panel-foot { padding: 6px 16px 10px; text-align: right; border-top: 1px solid var(--line); }
 .empty.small { padding: 6px 16px 8px; font-size: 13px; }

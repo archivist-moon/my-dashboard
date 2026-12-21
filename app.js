@@ -434,26 +434,34 @@ function todoNode(t, showTag = false) {
   const txt = el("span", { class: "txt", title: "눌러서 고치기" }, t.text,
     info && !t.done ? el("span", { class: "due " + info.cls }, info.label) : null,
     link ? el("a", { class: "src", href: link, target: "_blank", rel: "noopener", title: "관련 메일 열기" }, "메일") : null);
-  txt.addEventListener("click", (ev) => {
-    if (ev.target.tagName === "A") return;
-    const ti = el("input", { type: "text", value: t.text, maxlength: "300" });
-    const di = el("input", { type: "date", value: t.due });
+  const row = el("div", { class: "todo" + (t.done ? " done" : "") });
+  const startEdit = () => {
+    const ti = el("input", { type: "text", value: t.text, maxlength: "300", "aria-label": "할 일" });
+    const di = el("input", { type: "date", value: t.due, "aria-label": "마감일" });
     const ci = el("select", { "aria-label": "구분" }, CATS.map((c) => el("option", { value: c, selected: c === t.cat }, c)));
-    const done = () => editTodo(t, ti.value, di.value, ci.value);
-    const onKey = (e) => { if (e.key === "Enter") done(); if (e.key === "Escape") renderTodos(); };
-    ti.addEventListener("keydown", onKey);
-    di.addEventListener("keydown", onKey);
-    ci.addEventListener("keydown", onKey);
-    const box = el("span", { class: "txt editing" }, ti, el("span", { class: "edit-row" }, di, ci));
-    box.addEventListener("focusout", () => setTimeout(() => { if (!box.contains(document.activeElement)) done(); }, 0));
-    txt.replaceWith(box);
+    let closed = false;
+    const save = () => { if (closed) return; closed = true; editTodo(t, ti.value, di.value, ci.value); };
+    const cancel = () => { if (closed) return; closed = true; renderTodos(); };
+    const onKey = (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") cancel(); };
+    [ti, di, ci].forEach((x) => x.addEventListener("keydown", onKey));
+    const box = el("div", { class: "edit-box" }, ti,
+      el("div", { class: "edit-row" }, di, ci,
+        el("button", { class: "btn primary", type: "button", onclick: save }, "저장"),
+        el("button", { class: "btn", type: "button", onclick: cancel }, "취소")));
+    row.replaceChildren(box);
     ti.focus();
-  });
-  return el("div", { class: "todo" + (t.done ? " done" : "") },
+  };
+  txt.addEventListener("click", (ev) => { if (ev.target.tagName !== "A") startEdit(); });
+  row.append(...[
     el("input", { type: "checkbox", checked: t.done, "aria-label": "완료", onchange: () => toggleTodo(t) }),
     showTag ? el("span", { class: "cat cat-" + (t.cat === "업무" ? "work" : "home") }, t.cat) : null,
     txt,
-    el("button", { class: "del", type: "button", title: "지우기", "aria-label": "지우기", onclick: () => deleteTodo(t) }, "✕"));
+    el("span", { class: "acts" },
+      el("button", { class: "act", type: "button", onclick: () => toggleTodo(t) }, t.done ? "되돌리기" : "완료"),
+      t.done ? null : el("button", { class: "act", type: "button", onclick: startEdit }, "수정"),
+      el("button", { class: "act del", type: "button", title: "지우기", "aria-label": "지우기", onclick: () => deleteTodo(t) }, "삭제")),
+  ].filter(Boolean));
+  return row;
 }
 
 function sortOpen(list) {
