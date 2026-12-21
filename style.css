@@ -259,3 +259,16 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .nameplate { display: inline-flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
 .nameplate::after { content: ""; width: 1px; height: 20px; background: var(--line); }
 @media (max-width: 720px) { .nameplate { font-size: 18px; gap: 10px; } .nameplate::after { height: 16px; } }
+
+/* 요약 상자를 날짜 옆 같은 줄에 */
+.top { align-items: center; }
+.top > div:first-child { flex: 1; min-width: 0; }
+.title-row .summary { margin: 0 0 0 6px; }
+.top h1 { white-space: nowrap; }
+@media (max-width: 720px) {
+  .top > div:first-child { flex-basis: 100%; }
+  .top h1 { font-size: 20px; }
+  .title-row { gap: 10px; }
+  .title-row .summary { margin: 2px 0 0; flex-basis: 100%; }
+  .top-actions { margin-left: auto; }
+}
