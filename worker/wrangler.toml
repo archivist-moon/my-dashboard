@@ -1,0 +1,18 @@
+name = "my-dashboard-auth"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# 안내서 3장에서 만든 KV 저장소의 id를 아래에 넣습니다.
+[[kv_namespaces]]
+binding = "DASH"
+id = "aa512940e2d54a629d98ff1382dac1c3"
+
+[vars]
+# 안내서 2장에서 받은 클라이언트 ID
+GOOGLE_CLIENT_ID = "780635106370-c0gt03u10jhrpr5oue1ndnfljhflr2n7.apps.googleusercontent.com"
+# 대시보드 주소 (끝에 / 포함)
+APP_URL = "https://archivist-moon.github.io/my-dashboard/"
+
+# 아래 두 값은 저장소가 공개되므로 여기에 적지 않고 비밀값으로 따로 등록합니다.
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET   (클라이언트 보안 비밀)
+#   npx wrangler secret put ALLOWED_EMAIL          (로그인을 허용할 본인 Gmail 주소)

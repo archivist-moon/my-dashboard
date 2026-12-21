@@ -1,0 +1,115 @@
+:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --text: #1d2129;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --danger: #dc2626;
+  --warn: #b45309;
+  --done: #9ca3af;
+  --radius: 12px;
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111318;
+    --panel: #1b1e25;
+    --text: #e6e8ec;
+    --muted: #9aa1ad;
+    --line: #2c313b;
+    --accent: #6b9bff;
+    --accent-soft: #1f2a44;
+    --danger: #f87171;
+    --warn: #fbbf24;
+    --done: #6b7280;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
+button, input { font: inherit; color: inherit; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.error { color: var(--danger); }
+
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 20px 24px 12px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 24px; }
+.summary { margin: 4px 0 0; color: var(--muted); }
+.summary b { color: var(--text); }
+.summary .over { color: var(--danger); }
+.top-actions { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { background: transparent; }
+
+.banner { margin: 0 24px 12px; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 14px; }
+.login { max-width: 420px; margin: 60px auto; padding: 28px; background: var(--panel); border-radius: var(--radius); text-align: center; border: 1px solid var(--line); }
+.login h2 { margin-top: 0; }
+
+.board { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; padding: 0 24px 24px; align-items: start; }
+@media (max-width: 1100px) { .board { grid-template-columns: 1fr 1fr; } #panel-mail { grid-column: 1 / -1; } }
+@media (max-width: 720px) {
+  .board { grid-template-columns: 1fr; padding: 0 12px 16px; gap: 12px; }
+  .top { padding: 14px 12px 10px; }
+  .banner { margin: 0 12px 10px; }
+}
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.panel-head h2 { margin: 0; font-size: 16px; }
+.panel-body { padding: 4px 0; max-height: 70vh; overflow: auto; }
+@media (max-width: 720px) { .panel-body { max-height: none; } }
+.empty, .loading, .panel-error { padding: 16px; color: var(--muted); }
+.panel-error { color: var(--danger); }
+
+/* 일정 */
+.day { padding: 8px 16px 4px; font-size: 13px; font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--panel); }
+.day.today { color: var(--accent); }
+.event { display: flex; gap: 10px; padding: 6px 16px; align-items: baseline; }
+.event .time { width: 48px; flex: none; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.event .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent); transform: translateY(-1px); }
+.event .title { flex: 1; min-width: 0; }
+.event .title a { color: var(--text); }
+.event .loc { display: block; font-size: 12px; color: var(--muted); }
+.event.past { opacity: .5; }
+
+/* 할 일 */
+.todo-form { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.todo-form input[type=text] { flex: 1; min-width: 0; }
+.todo-form input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); }
+.todo-form input[type=date] { width: 140px; }
+@media (max-width: 420px) { .todo-form { flex-wrap: wrap; } .todo-form input[type=text] { flex-basis: 100%; } .todo-form input[type=date] { flex: 1; } }
+.todo { display: flex; gap: 10px; align-items: flex-start; padding: 7px 16px; }
+.todo:hover { background: var(--bg); }
+.todo input[type=checkbox] { margin-top: 3px; width: 16px; height: 16px; flex: none; cursor: pointer; }
+.todo .txt { flex: 1; min-width: 0; word-break: break-word; cursor: text; }
+.todo .txt input { width: 100%; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 6px; background: var(--panel); }
+.todo .due { font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: 6px; }
+.todo .due.over { color: var(--danger); font-weight: 600; }
+.todo .due.soon { color: var(--warn); font-weight: 600; }
+.todo .src { font-size: 12px; margin-left: 6px; }
+.todo .del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; visibility: hidden; }
+.todo:hover .del, .todo:focus-within .del { visibility: visible; }
+@media (hover: none) { .todo .del { visibility: visible; } }
+.todo.done .txt { color: var(--done); text-decoration: line-through; }
+.done-toggle { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 16px; color: var(--muted); cursor: pointer; font-size: 13px; }
+
+/* 메일 */
+.tabs { display: flex; gap: 4px; }
+.tab { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 2px 10px; font-size: 13px; cursor: pointer; color: var(--muted); }
+.tab.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.mail { display: flex; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.mail:last-child { border-bottom: 0; }
+.mail .body { flex: 1; min-width: 0; }
+.mail .row1 { display: flex; justify-content: space-between; gap: 8px; }
+.mail .from { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail .date { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.mail .subj { display: block; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail .snip { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail .to-todo { flex: none; align-self: center; font-size: 12px; padding: 3px 8px; }
+.more { padding: 8px 16px; font-size: 13px; }

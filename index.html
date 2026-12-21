@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>개인 대시보드</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1 id="today-title">오늘</h1>
+      <p id="summary" class="summary"></p>
+    </div>
+    <div class="top-actions">
+      <span id="updated" class="muted"></span>
+      <button id="btn-refresh" class="btn" type="button" title="새로고침">새로고침</button>
+      <button id="btn-logout" class="btn ghost" type="button" hidden>로그아웃</button>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>예시 화면입니다. 보조 서버를 연결하면 실제 메일·일정·할 일이 보입니다.</div>
+
+  <section id="login" class="login" hidden>
+    <h2>구글 계정으로 로그인</h2>
+    <p>이 기기에서 처음 한 번만 로그인하면 90일 동안 유지됩니다.</p>
+    <button id="btn-login" class="btn primary" type="button">구글로 로그인</button>
+    <p id="login-error" class="error"></p>
+  </section>
+
+  <main id="board" class="board" hidden>
+    <section class="panel" id="panel-cal">
+      <div class="panel-head"><h2>일정</h2><span class="muted">오늘부터 7일</span></div>
+      <div class="panel-body" id="cal-body"></div>
+    </section>
+
+    <section class="panel" id="panel-todo">
+      <div class="panel-head"><h2>할 일</h2><a id="sheet-link" class="muted small" target="_blank" rel="noopener" hidden>시트로 열기</a></div>
+      <form id="todo-form" class="todo-form" autocomplete="off">
+        <input id="todo-text" type="text" placeholder="할 일을 적고 Enter" maxlength="300" required>
+        <input id="todo-due" type="date" title="마감일 (선택)">
+        <button class="btn primary" type="submit">추가</button>
+      </form>
+      <div class="panel-body" id="todo-body"></div>
+    </section>
+
+    <section class="panel" id="panel-mail">
+      <div class="panel-head">
+        <h2>메일</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-filter="unread">안 읽음</button>
+          <button type="button" class="tab" data-filter="starred">별표</button>
+          <button type="button" class="tab" data-filter="important">중요</button>
+        </div>
+      </div>
+      <div class="panel-body" id="mail-body"></div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
