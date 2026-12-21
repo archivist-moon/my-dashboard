@@ -166,7 +166,7 @@ a:hover { text-decoration: underline; }
 @media (min-width: 1200px) {
   body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   .top { padding: 14px 24px 10px; }
-  .board { flex: 1; min-height: 0; grid-template-columns: 1.75fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .board { flex: 1; min-height: 0; grid-template-columns: 1.75fr 1fr; grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
   #panel-cal { grid-column: 1; grid-row: 1 / span 2; }
   #panel-todo { grid-column: 2; grid-row: 1; }
   #panel-mail { grid-column: 2; grid-row: 2; }
