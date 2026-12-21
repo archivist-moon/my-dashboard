@@ -235,6 +235,34 @@ function isoLocal(day, time) {
   return `${day}T${time}:00${tzOffset(d)}`;
 }
 
+// 15분 단위 시간 목록 (구글 캘린더와 같은 방식). 목록에 없는 시각(예: 09:10)은 끼워 넣음
+function timeLabel(v) {
+  const [h, m] = v.split(":").map(Number);
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 === 0 ? 12 : h % 12}:${pad(m)}`;
+}
+function durLabel(m) {
+  if (m < 60) return `${m}분`;
+  const h = m / 60;
+  return Number.isInteger(h) ? `${h}시간` : Number.isInteger(h * 2) ? `${h}시간` : `${Math.floor(h)}시간 ${m % 60}분`;
+}
+function setTimeOption(sel, v) {
+  if (![...sel.options].some((o) => o.value === v)) {
+    const o = el("option", { value: v }, timeLabel(v));
+    const after = [...sel.options].find((x) => x.value > v);
+    sel.insertBefore(o, after || null);
+  }
+  sel.value = v;
+}
+function timeSelect(value, label) {
+  const sel = el("select", { class: "time-sel", "aria-label": label });
+  for (let m = 0; m < 24 * 60; m += 15) {
+    const v = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+    sel.append(el("option", { value: v }, timeLabel(v)));
+  }
+  setTimeOption(sel, value);
+  return sel;
+}
+
 function calForm(state) {
   if (state.mode === "reauth") {
     return el("div", { class: "cal-form reauth" },
@@ -254,20 +282,44 @@ function calForm(state) {
     if (!ev.allDay) { st = hhmm(ev.start); et = hhmm(ev.end); }
   } else if (calSel === dayKey(now)) {
     const h = Math.min(now.getHours() + 1, 23);
-    st = `${pad(h)}:00`; et = `${pad(Math.min(h + 1, 23))}:${h + 1 > 23 ? "59" : "00"}`;
+    st = `${pad(h)}:00`;
+    const end = new Date(parseDay(sd).getTime() + (h + 1) * 3600000);
+    ed = dayKey(end); et = hhmm(end);
   }
   const title = el("input", { type: "text", value: ev ? ev.rawTitle : "", placeholder: "일정 제목", maxlength: "200", "aria-label": "일정 제목" });
   const all = el("input", { type: "checkbox", checked: allDay, "aria-label": "종일" });
   const sDate = el("input", { type: "date", value: sd, "aria-label": "시작 날짜" });
-  const sTime = el("input", { type: "time", value: st, "aria-label": "시작 시간" });
+  const sTime = timeSelect(st, "시작 시간");
   const eDate = el("input", { type: "date", value: ed, "aria-label": "끝 날짜" });
-  const eTime = el("input", { type: "time", value: et, "aria-label": "끝 시간" });
+  const eTime = timeSelect(et, "끝 시간");
   const loc = el("input", { type: "text", value: ev ? ev.location : "", placeholder: "장소 (선택)", maxlength: "200", "aria-label": "장소" });
   const msg = el("div", { class: "cal-msg" });
   const syncAll = () => { sTime.hidden = eTime.hidden = all.checked; };
   all.addEventListener("change", syncAll);
   syncAll();
-  sDate.addEventListener("change", () => { if (eDate.value < sDate.value) eDate.value = sDate.value; });
+  // 구글 캘린더처럼: 시작을 옮기면 길이(기간)를 그대로 두고 끝도 같이 옮김, 끝 목록에는 길이를 함께 표시
+  const toMin = (d, t) => Math.round((new Date(`${d}T${t}:00`) - new Date(`${sDate.value}T00:00:00`)) / 60000);
+  let dur = Math.max(15, toMin(eDate.value, eTime.value) - toMin(sDate.value, sTime.value)) || 60;
+  const moveEnd = () => {
+    const end = new Date(new Date(`${sDate.value}T${sTime.value}:00`).getTime() + dur * 60000);
+    eDate.value = dayKey(end);
+    setTimeOption(eTime, hhmm(end));
+    labelDurations();
+  };
+  const labelDurations = () => {
+    const sameDay = eDate.value === sDate.value;
+    const base = toMin(sDate.value, sTime.value);
+    for (const o of eTime.options) {
+      const m = toMin(eDate.value, o.value) - base;
+      o.textContent = timeLabel(o.value) + (sameDay && m > 0 ? ` (${durLabel(m)})` : "");
+    }
+  };
+  const remember = () => { const m = toMin(eDate.value, eTime.value) - toMin(sDate.value, sTime.value); if (m > 0) dur = m; labelDurations(); };
+  sDate.addEventListener("change", moveEnd);
+  sTime.addEventListener("change", moveEnd);
+  eDate.addEventListener("change", remember);
+  eTime.addEventListener("change", remember);
+  labelDurations();
   const saveBtn = el("button", { class: "btn primary", type: "submit" }, ev ? "저장" : "추가");
   const form = el("form", { class: "cal-form" },
     el("div", { class: "row" }, title, loc),

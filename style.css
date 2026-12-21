@@ -296,7 +296,7 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .event .act.del:hover { color: var(--danger); border-color: var(--danger); }
 .cal-form { display: flex; flex-direction: column; gap: 8px; padding: 6px 16px 12px; }
 .cal-form .row > input[type=text] { flex: 1 1 200px; min-width: 0; }
-.cal-form input[type=text], .cal-form input[type=date], .cal-form input[type=time] { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel); font: inherit; color: inherit; }
+.cal-form input[type=text], .cal-form input[type=date], .cal-form select.time-sel { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel); font: inherit; color: inherit; }
 .cal-form .row:first-child > input[type=text]:first-child { border-color: var(--accent); flex-grow: 2; }
 .cal-form .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cal-form .lbl { font-size: 13px; color: var(--muted); }
