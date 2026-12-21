@@ -316,3 +316,10 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .nav-btn:hover { border-color: var(--cal-band-text); }
 .nav-btn:disabled { opacity: .5; cursor: wait; }
 .nav-btn.this.on { opacity: .55; }
+
+/* 할 일 마감 시간 */
+.todo-time { display: inline-flex; gap: 4px; flex: none; }
+.todo-time select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px; background: var(--bg); font: inherit; color: inherit; }
+.edit-row .todo-time select { padding: 2px 4px; border-radius: 6px; }
+@media (max-width: 1000px) { .todo-form .todo-time { flex: 1; } .todo-form .todo-time select { flex: 1; } }
+@media (min-width: 1500px) and (max-width: 1799px) { .todo-form { flex-wrap: wrap; } .todo-form input[type=text] { flex-basis: 100%; } }

@@ -664,13 +664,50 @@ const store = DEMO ? DemoStore : SheetStore;
 
 function fromRow(v, row) {
   const done = v[3] === "완료" || v[3] === true || String(v[3]).toUpperCase() === "TRUE";
-  return { id: v[0] || "", text: (v[1] || "").toString(), due: normDate(v[2]), done, created: v[4] || "", doneAt: v[5] || "", link: v[6] || "", cat: normCat(v[7]), row };
+  return { id: v[0] || "", text: (v[1] || "").toString(), due: normDate(v[2]), dueTime: normTime(v[2]), done, created: v[4] || "", doneAt: v[5] || "", link: v[6] || "", cat: normCat(v[7]), row };
 }
 function toRow(t) {
-  return [t.id, t.text, t.due || "", t.done ? "완료" : "", t.created || "", t.doneAt || "", t.link || "", normCat(t.cat)];
+  return [t.id, t.text, t.due ? t.due + (t.dueTime ? " " + t.dueTime : "") : "", t.done ? "완료" : "", t.created || "", t.doneAt || "", t.link || "", normCat(t.cat)];
 }
 function normCat(c) {
   return String(c || "").trim() === "업무" ? "업무" : "개인";
+}
+function normTime(s) {
+  const m = String(s || "").match(/\d{1,2}[-./]\s*\d{1,2}\s+(\d{1,2}):(\d{2})/);
+  return m ? `${pad(m[1])}:${m[2]}` : "";
+}
+// 할 일 시간 고르기: [시간 없음/오전/오후] + [시:분 15분 단위]. value는 "" 또는 "HH:MM"
+function todoTimePicker(value, id) {
+  const ap = el("select", { class: "tt-ap", "aria-label": "마감 시간 오전/오후", title: "마감 시간 (선택)" },
+    el("option", { value: "" }, "시간 없음"), el("option", { value: "0" }, "오전"), el("option", { value: "720" }, "오후"));
+  if (id) ap.id = id;
+  const hm = el("select", { class: "tt-hm", "aria-label": "마감 시간" });
+  for (let m = 0; m < 720; m += 15) hm.append(el("option", { value: String(m) }, `${Math.floor(m / 60) === 0 ? 12 : Math.floor(m / 60)}:${pad(m % 60)}`));
+  const node = el("span", { class: "todo-time" }, ap, hm);
+  const sync = () => { hm.hidden = !ap.value; };
+  ap.addEventListener("change", () => {
+    if (ap.value && !hm.dataset.set) hm.value = ap.value === "0" ? "540" : "360"; // 오전 9:00 · 오후 6:00
+    sync();
+  });
+  hm.addEventListener("change", () => { hm.dataset.set = "1"; });
+  const p = {
+    node,
+    get value() { if (!ap.value) return ""; const t = Number(ap.value) + Number(hm.value); return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; },
+    set value(v) {
+      delete hm.dataset.set;
+      if (!v) { ap.value = ""; hm.value = "0"; return sync(); }
+      const [h, mi] = v.split(":").map(Number); const t = h * 60 + mi;
+      ap.value = t >= 720 ? "720" : "0";
+      const r = String(t % 720);
+      if (![...hm.options].some((o) => o.value === r)) {
+        const after = [...hm.options].find((o) => Number(o.value) > Number(r));
+        hm.insertBefore(el("option", { value: r }, `${Math.floor(r / 60) === 0 ? 12 : Math.floor(r / 60)}:${pad(r % 60)}`), after || null);
+      }
+      hm.value = r; hm.dataset.set = "1"; sync();
+    },
+  };
+  p.value = value || "";
+  return p;
 }
 function normDate(s) {
   const m = String(s || "").match(/(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/);
@@ -698,8 +735,10 @@ async function saveWith(fn, t) {
   }
 }
 
-async function addTodo({ text, due, link, cat }) {
-  const t = { id: uid(), text: text.trim(), due: due || "", done: false, created: dayKey(new Date()), doneAt: "", link: link || "", cat: normCat(cat) };
+async function addTodo({ text, due, dueTime, link, cat }) {
+  // 시간만 고르고 날짜를 비우면 오늘로
+  if (dueTime && !due) due = dayKey(new Date());
+  const t = { id: uid(), text: text.trim(), due: due || "", dueTime: due ? dueTime || "" : "", done: false, created: dayKey(new Date()), doneAt: "", link: link || "", cat: normCat(cat) };
   if (!t.text) return;
   todos.push(t);
   renderTodos();
@@ -713,11 +752,14 @@ async function toggleTodo(t) {
   await saveWith(store.update, t);
 }
 
-async function editTodo(t, text, due, cat) {
-  if (text === t.text && due === t.due && cat === t.cat) return renderTodos();
+async function editTodo(t, text, due, dueTime, cat) {
+  if (dueTime && !due) due = dayKey(new Date());
+  if (!due) dueTime = "";
+  if (text === t.text && due === t.due && dueTime === (t.dueTime || "") && cat === t.cat) return renderTodos();
   if (!text.trim()) return renderTodos();
   t.text = text.trim();
   t.due = due;
+  t.dueTime = dueTime;
   t.cat = normCat(cat);
   renderTodos();
   await saveWith(store.update, t);
@@ -730,16 +772,28 @@ async function deleteTodo(t) {
   await saveWith(store.remove, t);
 }
 
-function dueInfo(due) {
-  if (!due) return null;
-  const d = parseDay(due);
-  const diff = Math.round((d - startOfDay(new Date())) / 86400000);
-  const label = diff === 0 ? "오늘까지" : diff === 1 ? "내일까지" : diff < 0 ? `${-diff}일 지남` : `${d.getMonth() + 1}/${d.getDate()}`;
+// diff: 며칠 남았는지 (시간이 지났으면 오늘이라도 -1로 봄)
+function dueInfo(t) {
+  if (!t.due) return null;
+  const d = parseDay(t.due);
+  let diff = Math.round((d - startOfDay(new Date())) / 86400000);
+  const tm = t.dueTime ? timeKo(t.dueTime) : "";
+  if (diff === 0 && t.dueTime && new Date(`${t.due}T${t.dueTime}:00`) < new Date()) {
+    return { label: `오늘 ${tm} 지남`, cls: "over", diff: -1 };
+  }
+  const label = diff === 0 ? (tm ? `오늘 ${tm}까지` : "오늘까지")
+    : diff === 1 ? (tm ? `내일 ${tm}까지` : "내일까지")
+    : diff < 0 ? `${-diff}일 지남`
+    : `${d.getMonth() + 1}/${d.getDate()}` + (tm ? ` ${tm}` : "");
   return { label, cls: diff < 0 ? "over" : diff <= 1 ? "soon" : "", diff };
+}
+function timeKo(v) {
+  const [h, m] = v.split(":").map(Number);
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 === 0 ? 12 : h % 12}:${pad(m)}`;
 }
 
 function todoNode(t, showTag = false) {
-  const info = dueInfo(t.due);
+  const info = dueInfo(t);
   const link = safeUrl(t.link);
   const txt = el("span", { class: "txt", title: "눌러서 고치기" }, t.text,
     info && !t.done ? el("span", { class: "due " + info.cls }, info.label) : null,
@@ -748,14 +802,16 @@ function todoNode(t, showTag = false) {
   const startEdit = () => {
     const ti = el("input", { type: "text", value: t.text, maxlength: "300", "aria-label": "할 일" });
     const di = el("input", { type: "date", value: t.due, "aria-label": "마감일" });
+    const tp = todoTimePicker(t.dueTime || "");
     const ci = el("select", { "aria-label": "구분" }, CATS.map((c) => el("option", { value: c, selected: c === t.cat }, c)));
     let closed = false;
-    const save = () => { if (closed) return; closed = true; editTodo(t, ti.value, di.value, ci.value); };
+    const save = () => { if (closed) return; closed = true; editTodo(t, ti.value, di.value, tp.value, ci.value); };
     const cancel = () => { if (closed) return; closed = true; renderTodos(); };
     const onKey = (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") cancel(); };
     [ti, di, ci].forEach((x) => x.addEventListener("keydown", onKey));
+    tp.node.addEventListener("keydown", (e) => { if (e.key === "Escape") cancel(); });
     const box = el("div", { class: "edit-box" }, ti,
-      el("div", { class: "edit-row" }, di, ci,
+      el("div", { class: "edit-row" }, di, tp.node, ci,
         el("button", { class: "btn primary", type: "button", onclick: save }, "저장"),
         el("button", { class: "btn", type: "button", onclick: cancel }, "취소")));
     row.replaceChildren(box);
@@ -776,7 +832,7 @@ function todoNode(t, showTag = false) {
 
 function sortOpen(list) {
   return list.filter((t) => !t.done).sort((a, b) => {
-    if (a.due && b.due) return a.due.localeCompare(b.due);
+    if (a.due && b.due) return (a.due + (a.dueTime || "24:00")).localeCompare(b.due + (b.dueTime || "24:00"));
     if (a.due) return -1;
     if (b.due) return 1;
     return (a.created || "").localeCompare(b.created || "");
@@ -813,8 +869,8 @@ const counts = { events: null, people: null, archive: null };
 
 function updateSummary() {
   const open = todos.filter((t) => !t.done);
-  const over = open.filter((t) => t.due && dueInfo(t.due).diff < 0).length;
-  const dueToday = open.filter((t) => t.due && dueInfo(t.due).diff === 0).length;
+  const over = open.filter((t) => t.due && dueInfo(t).diff < 0).length;
+  const dueToday = open.filter((t) => t.due && dueInfo(t).diff === 0).length;
   const work = open.filter((t) => t.cat === "업무").length;
   const chip = (cls, icon, label, ...rest) => el("span", { class: "chip " + cls }, el("span", { class: "ic", "aria-hidden": "true" }, icon), el("span", { class: "lb" }, label), ...rest);
   const num = (n) => el("b", {}, n);
@@ -902,7 +958,7 @@ function demoMail(filter) {
 function demoTodos() {
   const d = (n) => dayKey(new Date(Date.now() + n * 86400000));
   return [
-    { id: uid(), text: "연말정산 서류 챙기기", due: d(0), done: false, created: d(-2), doneAt: "", link: "", cat: "개인" },
+    { id: uid(), text: "연말정산 서류 챙기기", due: d(0), dueTime: "18:00", done: false, created: d(-2), doneAt: "", link: "", cat: "개인" },
     { id: uid(), text: "학술대회 발표 자료 초안", due: d(5), done: false, created: d(-3), doneAt: "", link: "", cat: "업무" },
     { id: uid(), text: "회의록 정리해서 공유", due: d(-1), done: false, created: d(-4), doneAt: "", link: "", cat: "업무" },
     { id: uid(), text: "읽을 책 목록 정리", due: "", done: false, created: d(-1), doneAt: "", link: "", cat: "개인" },
@@ -911,15 +967,19 @@ function demoTodos() {
 }
 
 // ---------- 시작 ----------
+let newTodoTime = null;
 function wire() {
+  newTodoTime = todoTimePicker("", "todo-time");
+  $("todo-due").after(newTodoTime.node);
   $("btn-refresh").addEventListener("click", loadAll);
   $("btn-logout").addEventListener("click", logout);
   $("btn-login").addEventListener("click", () => { location.href = WORKER + "/auth/start"; });
   $("todo-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    addTodo({ text: $("todo-text").value, due: $("todo-due").value, cat: $("todo-cat").value });
+    addTodo({ text: $("todo-text").value, due: $("todo-due").value, dueTime: newTodoTime.value, cat: $("todo-cat").value });
     $("todo-text").value = "";
     $("todo-due").value = "";
+    newTodoTime.value = "";
     $("todo-text").focus();
   });
   $("todo-cat").value = localStorage.getItem("dash.lastCat") || "업무";
