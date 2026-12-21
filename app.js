@@ -7,7 +7,8 @@ const WORKER = (CFG.WORKER_URL || "").replace(/\/+$/, "");
 const DEMO = !WORKER || new URLSearchParams(location.search).has("demo");
 const SHEET_TITLE = "개인 대시보드 할 일";
 const TAB = "할일";
-const HEADER = ["id", "할 일", "마감일", "완료", "만든 날", "완료한 날", "링크"];
+const HEADER = ["id", "할 일", "마감일", "완료", "만든 날", "완료한 날", "링크", "구분"];
+const CATS = ["업무", "개인"];
 const MAIL_QUERY = {
   unread: "is:unread in:inbox",
   starred: "is:starred",
@@ -232,13 +233,14 @@ async function loadMail() {
 
 async function mailToTodo(m, btn) {
   btn.disabled = true;
-  await addTodo({ text: m.subject, due: "", link: m.link });
+  await addTodo({ text: m.subject, due: "", link: m.link, cat: $("todo-cat").value });
   btn.textContent = "추가됨";
 }
 
 // ---------- 할 일 (구글 시트 저장) ----------
 let todos = [];
 let showDone = false;
+let todoFilter = localStorage.getItem("dash.todoFilter") || "all";
 
 const SheetStore = {
   id: localStorage.getItem("dash.sheetId"),
@@ -267,7 +269,7 @@ const SheetStore = {
       sheets: [{ properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } }],
     });
     this.id = created.spreadsheetId;
-    await gjson(`${this.base()}/values/${this.range("A1:G1")}?valueInputOption=RAW`, "PUT", { values: [HEADER] });
+    await gjson(`${this.base()}/values/${this.range("A1:H1")}?valueInputOption=RAW`, "PUT", { values: [HEADER] });
     return this.useMeta(created);
   },
   useMeta(meta) {
@@ -280,12 +282,23 @@ const SheetStore = {
     if (url) { a.href = url; a.hidden = false; }
   },
   async rows() {
-    const r = await g(`${this.base()}/values/${this.range("A2:G")}`);
+    const r = await g(`${this.base()}/values/${this.range("A2:H")}`);
     return r.values || [];
   },
   async load() {
     await this.ensure();
+    await this.ensureHeader();
     return (await this.rows()).map((v, i) => fromRow(v, i + 2)).filter((t) => t.text);
+  },
+  // 예전 시트(7칸)에 '구분' 제목을 한 번 붙여 줌
+  async ensureHeader() {
+    const key = "dash.hdr8:" + this.id;
+    if (localStorage.getItem(key)) return;
+    const r = await g(`${this.base()}/values/${this.range("H1")}`);
+    if (!(r.values && r.values[0] && r.values[0][0])) {
+      await gjson(`${this.base()}/values/${this.range("H1")}?valueInputOption=RAW`, "PUT", { values: [["구분"]] });
+    }
+    localStorage.setItem(key, "1");
   },
   async findRow(t) {
     const rows = await this.rows();
@@ -294,12 +307,12 @@ const SheetStore = {
     return i + 2;
   },
   async add(t) {
-    await gjson(`${this.base()}/values/${this.range("A:G")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, "POST", { values: [toRow(t)] });
+    await gjson(`${this.base()}/values/${this.range("A:H")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, "POST", { values: [toRow(t)] });
   },
   async update(t) {
     const row = await this.findRow(t);
     if (!t.id) t.id = uid();
-    await gjson(`${this.base()}/values/${this.range(`A${row}:G${row}`)}?valueInputOption=RAW`, "PUT", { values: [toRow(t)] });
+    await gjson(`${this.base()}/values/${this.range(`A${row}:H${row}`)}?valueInputOption=RAW`, "PUT", { values: [toRow(t)] });
   },
   async remove(t) {
     const row = await this.findRow(t);
@@ -313,7 +326,7 @@ const DemoStore = {
   key: "dash.demoTodos",
   async load() {
     const saved = localStorage.getItem(this.key);
-    return saved ? JSON.parse(saved) : demoTodos();
+    return (saved ? JSON.parse(saved) : demoTodos()).map((t) => ({ ...t, cat: normCat(t.cat) }));
   },
   save() { localStorage.setItem(this.key, JSON.stringify(todos)); },
   async add() { this.save(); },
@@ -324,10 +337,13 @@ const store = DEMO ? DemoStore : SheetStore;
 
 function fromRow(v, row) {
   const done = v[3] === "완료" || v[3] === true || String(v[3]).toUpperCase() === "TRUE";
-  return { id: v[0] || "", text: (v[1] || "").toString(), due: normDate(v[2]), done, created: v[4] || "", doneAt: v[5] || "", link: v[6] || "", row };
+  return { id: v[0] || "", text: (v[1] || "").toString(), due: normDate(v[2]), done, created: v[4] || "", doneAt: v[5] || "", link: v[6] || "", cat: normCat(v[7]), row };
 }
 function toRow(t) {
-  return [t.id, t.text, t.due || "", t.done ? "완료" : "", t.created || "", t.doneAt || "", t.link || ""];
+  return [t.id, t.text, t.due || "", t.done ? "완료" : "", t.created || "", t.doneAt || "", t.link || "", normCat(t.cat)];
+}
+function normCat(c) {
+  return String(c || "").trim() === "업무" ? "업무" : "개인";
 }
 function normDate(s) {
   const m = String(s || "").match(/(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/);
@@ -355,8 +371,8 @@ async function saveWith(fn, t) {
   }
 }
 
-async function addTodo({ text, due, link }) {
-  const t = { id: uid(), text: text.trim(), due: due || "", done: false, created: dayKey(new Date()), doneAt: "", link: link || "" };
+async function addTodo({ text, due, link, cat }) {
+  const t = { id: uid(), text: text.trim(), due: due || "", done: false, created: dayKey(new Date()), doneAt: "", link: link || "", cat: normCat(cat) };
   if (!t.text) return;
   todos.push(t);
   renderTodos();
@@ -370,11 +386,12 @@ async function toggleTodo(t) {
   await saveWith(store.update, t);
 }
 
-async function editTodo(t, text, due) {
-  if (text === t.text && due === t.due) return renderTodos();
+async function editTodo(t, text, due, cat) {
+  if (text === t.text && due === t.due && cat === t.cat) return renderTodos();
   if (!text.trim()) return renderTodos();
   t.text = text.trim();
   t.due = due;
+  t.cat = normCat(cat);
   renderTodos();
   await saveWith(store.update, t);
 }
@@ -394,7 +411,7 @@ function dueInfo(due) {
   return { label, cls: diff < 0 ? "over" : diff <= 1 ? "soon" : "", diff };
 }
 
-function todoNode(t) {
+function todoNode(t, showTag = false) {
   const info = dueInfo(t.due);
   const link = safeUrl(t.link);
   const txt = el("span", { class: "txt", title: "눌러서 고치기" }, t.text,
@@ -404,35 +421,53 @@ function todoNode(t) {
     if (ev.target.tagName === "A") return;
     const ti = el("input", { type: "text", value: t.text, maxlength: "300" });
     const di = el("input", { type: "date", value: t.due });
-    const done = () => editTodo(t, ti.value, di.value);
+    const ci = el("select", { "aria-label": "구분" }, CATS.map((c) => el("option", { value: c, selected: c === t.cat }, c)));
+    const done = () => editTodo(t, ti.value, di.value, ci.value);
     const onKey = (e) => { if (e.key === "Enter") done(); if (e.key === "Escape") renderTodos(); };
     ti.addEventListener("keydown", onKey);
     di.addEventListener("keydown", onKey);
-    const box = el("span", { class: "txt" }, ti, di);
+    ci.addEventListener("keydown", onKey);
+    const box = el("span", { class: "txt editing" }, ti, el("span", { class: "edit-row" }, di, ci));
     box.addEventListener("focusout", () => setTimeout(() => { if (!box.contains(document.activeElement)) done(); }, 0));
     txt.replaceWith(box);
     ti.focus();
   });
   return el("div", { class: "todo" + (t.done ? " done" : "") },
     el("input", { type: "checkbox", checked: t.done, "aria-label": "완료", onchange: () => toggleTodo(t) }),
+    showTag ? el("span", { class: "cat cat-" + (t.cat === "업무" ? "work" : "home") }, t.cat) : null,
     txt,
     el("button", { class: "del", type: "button", title: "지우기", "aria-label": "지우기", onclick: () => deleteTodo(t) }, "✕"));
 }
 
-function renderTodos() {
-  const open = todos.filter((t) => !t.done).sort((a, b) => {
+function sortOpen(list) {
+  return list.filter((t) => !t.done).sort((a, b) => {
     if (a.due && b.due) return a.due.localeCompare(b.due);
     if (a.due) return -1;
     if (b.due) return 1;
     return (a.created || "").localeCompare(b.created || "");
   });
+}
+
+function renderTodos() {
+  document.querySelectorAll(".todo-tab").forEach((b) => b.classList.toggle("active", b.dataset.filter === todoFilter));
+  const scope = todoFilter === "all" ? todos : todos.filter((t) => t.cat === todoFilter);
+  const nodes = [];
+  if (todoFilter === "all") {
+    for (const c of CATS) {
+      const open = sortOpen(todos.filter((t) => t.cat === c));
+      nodes.push(el("div", { class: "group-head cat-" + (c === "업무" ? "work" : "home") }, `${c} `, el("span", { class: "muted" }, `${open.length}`)));
+      nodes.push(...(open.length ? open.map((t) => todoNode(t)) : [el("div", { class: "empty small" }, `남은 ${c} 할 일이 없습니다.`)]));
+    }
+  } else {
+    const open = sortOpen(scope);
+    nodes.push(...(open.length ? open.map((t) => todoNode(t)) : [el("div", { class: "empty" }, `남은 ${todoFilter} 할 일이 없습니다.`)]));
+  }
   const cutoff = dayKey(new Date(Date.now() - 14 * 86400000));
-  const done = todos.filter((t) => t.done && (!t.doneAt || t.doneAt >= cutoff)).sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
-  const nodes = open.length ? open.map(todoNode) : [el("div", { class: "empty" }, "남은 할 일이 없습니다.")];
+  const done = scope.filter((t) => t.done && (!t.doneAt || t.doneAt >= cutoff)).sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
   if (done.length) {
     nodes.push(el("button", { class: "done-toggle", type: "button", onclick: () => { showDone = !showDone; renderTodos(); } },
       `${showDone ? "▾" : "▸"} 최근 완료 ${done.length}개`));
-    if (showDone) nodes.push(...done.map(todoNode));
+    if (showDone) nodes.push(...done.map((t) => todoNode(t, todoFilter === "all")));
   }
   setBody("todo-body", ...nodes);
   updateSummary();
@@ -448,7 +483,8 @@ function updateSummary() {
   const parts = [];
   if (counts.events != null) parts.push(el("span", {}, "오늘 일정 ", el("b", {}, counts.events), "개"));
   if (counts.mail != null) parts.push(el("span", {}, "안 읽은 메일 ", el("b", {}, counts.mail), "통"));
-  const td = el("span", {}, "할 일 ", el("b", {}, open.length), "개");
+  const work = open.filter((t) => t.cat === "업무").length;
+  const td = el("span", {}, "할 일 업무 ", el("b", {}, work), " · 개인 ", el("b", {}, open.length - work));
   if (dueToday) td.append(` (오늘 마감 ${dueToday})`);
   if (over) td.append(" ", el("span", { class: "over" }, `마감 지남 ${over}`));
   parts.push(td);
@@ -522,11 +558,11 @@ function demoMail(filter) {
 function demoTodos() {
   const d = (n) => dayKey(new Date(Date.now() + n * 86400000));
   return [
-    { id: uid(), text: "연말정산 서류 챙기기", due: d(0), done: false, created: d(-2), doneAt: "", link: "" },
-    { id: uid(), text: "학술대회 발표 자료 초안", due: d(5), done: false, created: d(-3), doneAt: "", link: "" },
-    { id: uid(), text: "회의록 정리해서 공유", due: d(-1), done: false, created: d(-4), doneAt: "", link: "" },
-    { id: uid(), text: "읽을 책 목록 정리", due: "", done: false, created: d(-1), doneAt: "", link: "" },
-    { id: uid(), text: "출장 경비 정산", due: "", done: true, created: d(-6), doneAt: d(-1), link: "" },
+    { id: uid(), text: "연말정산 서류 챙기기", due: d(0), done: false, created: d(-2), doneAt: "", link: "", cat: "개인" },
+    { id: uid(), text: "학술대회 발표 자료 초안", due: d(5), done: false, created: d(-3), doneAt: "", link: "", cat: "업무" },
+    { id: uid(), text: "회의록 정리해서 공유", due: d(-1), done: false, created: d(-4), doneAt: "", link: "", cat: "업무" },
+    { id: uid(), text: "읽을 책 목록 정리", due: "", done: false, created: d(-1), doneAt: "", link: "", cat: "개인" },
+    { id: uid(), text: "출장 경비 정산", due: "", done: true, created: d(-6), doneAt: d(-1), link: "", cat: "업무" },
   ];
 }
 
@@ -537,13 +573,21 @@ function wire() {
   $("btn-login").addEventListener("click", () => { location.href = WORKER + "/auth/start"; });
   $("todo-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    addTodo({ text: $("todo-text").value, due: $("todo-due").value });
+    addTodo({ text: $("todo-text").value, due: $("todo-due").value, cat: $("todo-cat").value });
     $("todo-text").value = "";
     $("todo-due").value = "";
     $("todo-text").focus();
   });
-  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
+  $("todo-cat").value = localStorage.getItem("dash.lastCat") || "업무";
+  $("todo-cat").addEventListener("change", () => localStorage.setItem("dash.lastCat", $("todo-cat").value));
+  document.querySelectorAll(".todo-tab").forEach((b) => b.addEventListener("click", () => {
+    todoFilter = b.dataset.filter;
+    localStorage.setItem("dash.todoFilter", todoFilter);
+    if (todoFilter !== "all") { $("todo-cat").value = todoFilter; localStorage.setItem("dash.lastCat", todoFilter); }
+    renderTodos();
+  }));
+  document.querySelectorAll(".mail-tab").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".mail-tab").forEach((x) => x.classList.toggle("active", x === b));
     mailFilter = b.dataset.filter;
     loadMail().catch((e) => { if (e instanceof AuthError) showLogin("로그인이 필요합니다."); });
   }));

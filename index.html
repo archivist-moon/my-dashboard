@@ -37,22 +37,31 @@
     </section>
 
     <section class="panel" id="panel-todo">
-      <div class="panel-head"><h2>할 일</h2><a id="sheet-link" class="muted small" target="_blank" rel="noopener" hidden>시트로 열기</a></div>
+      <div class="panel-head">
+        <h2>할 일</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab todo-tab active" data-filter="all">전체</button>
+          <button type="button" class="tab todo-tab" data-filter="업무">업무</button>
+          <button type="button" class="tab todo-tab" data-filter="개인">개인</button>
+        </div>
+      </div>
       <form id="todo-form" class="todo-form" autocomplete="off">
         <input id="todo-text" type="text" placeholder="할 일을 적고 Enter" maxlength="300" required>
+        <select id="todo-cat" title="구분"><option value="업무">업무</option><option value="개인">개인</option></select>
         <input id="todo-due" type="date" title="마감일 (선택)">
         <button class="btn primary" type="submit">추가</button>
       </form>
       <div class="panel-body" id="todo-body"></div>
+      <div class="panel-foot"><a id="sheet-link" class="muted small" target="_blank" rel="noopener" hidden>구글 시트로 열기</a></div>
     </section>
 
     <section class="panel" id="panel-mail">
       <div class="panel-head">
         <h2>메일</h2>
         <div class="tabs" role="tablist">
-          <button type="button" class="tab active" data-filter="unread">안 읽음</button>
-          <button type="button" class="tab" data-filter="starred">별표</button>
-          <button type="button" class="tab" data-filter="important">중요</button>
+          <button type="button" class="tab mail-tab active" data-filter="unread">안 읽음</button>
+          <button type="button" class="tab mail-tab" data-filter="starred">별표</button>
+          <button type="button" class="tab mail-tab" data-filter="important">중요</button>
         </div>
       </div>
       <div class="panel-body" id="mail-body"></div>

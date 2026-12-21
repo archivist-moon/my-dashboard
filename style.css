@@ -81,7 +81,7 @@ a:hover { text-decoration: underline; }
 /* 할 일 */
 .todo-form { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .todo-form input[type=text] { flex: 1; min-width: 0; }
-.todo-form input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); }
+.todo-form input, .todo-form select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); }
 .todo-form input[type=date] { width: 140px; }
 @media (max-width: 420px) { .todo-form { flex-wrap: wrap; } .todo-form input[type=text] { flex-basis: 100%; } .todo-form input[type=date] { flex: 1; } }
 .todo { display: flex; gap: 10px; align-items: flex-start; padding: 7px 16px; }
@@ -113,3 +113,21 @@ a:hover { text-decoration: underline; }
 .mail .snip { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail .to-todo { flex: none; align-self: center; font-size: 12px; padding: 3px 8px; }
 .more { padding: 8px 16px; font-size: 13px; }
+
+/* 업무·개인 구분 */
+:root { --work: #2563eb; --work-soft: #e8efff; --home: #16a34a; --home-soft: #e7f6ec; }
+@media (prefers-color-scheme: dark) { :root { --work: #6b9bff; --work-soft: #1f2a44; --home: #4ade80; --home-soft: #16301f; } }
+.group-head { display: flex; align-items: center; gap: 6px; padding: 10px 16px 4px; font-size: 13px; font-weight: 700; }
+.group-head::before { content: ""; width: 4px; height: 14px; border-radius: 2px; }
+.group-head.cat-work { color: var(--work); } .group-head.cat-work::before { background: var(--work); }
+.group-head.cat-home { color: var(--home); } .group-head.cat-home::before { background: var(--home); }
+.group-head + .group-head, .todo + .group-head, .empty + .group-head { margin-top: 6px; border-top: 1px solid var(--line); }
+.cat { flex: none; font-size: 11px; padding: 1px 6px; border-radius: 999px; margin-top: 2px; }
+.cat-work.cat { background: var(--work-soft); color: var(--work); }
+.cat-home.cat { background: var(--home-soft); color: var(--home); }
+.todo .txt.editing { display: flex; flex-direction: column; gap: 4px; }
+.todo .edit-row { display: flex; gap: 4px; }
+.todo .edit-row input, .todo .edit-row select { border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; background: var(--panel); }
+.panel-foot { padding: 6px 16px 10px; text-align: right; border-top: 1px solid var(--line); }
+.empty.small { padding: 6px 16px 8px; font-size: 13px; }
+.panel-foot:has(a[hidden]) { display: none; }
