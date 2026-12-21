@@ -122,8 +122,8 @@ async function fetchEvents() {
   if (DEMO) return demoEvents();
   const list = await g("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader");
   const cals = (list.items || []).filter((c) => c.selected && !c.hidden);
-  const from = startOfDay(new Date());
-  const to = new Date(from.getTime() + 7 * 86400000);
+  const from = weekStart(new Date());
+  const to = addDays(from, CAL_WEEKS * 7);
   const per = await Promise.all(cals.map(async (c) => {
     const p = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "100" });
     try {
@@ -139,40 +139,68 @@ async function fetchEvents() {
   });
 }
 
+// 이번 주 일요일부터 3주를 달력으로 보여 줌
+const CAL_WEEKS = 3;
+let calEvents = [];
+let calSel = null;
+function weekStart(d) { const s = startOfDay(d); return new Date(s.getFullYear(), s.getMonth(), s.getDate() - s.getDay()); }
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+function eventsOn(day) {
+  const next = addDays(day, 1);
+  return calEvents
+    .filter((e) => e.start < next && (e.end > day || (+e.end === +e.start && e.start >= day)))
+    .sort((x, y) => (y.allDay - x.allDay) || (x.start - y.start));
+}
+
 function renderEvents(events) {
+  calEvents = events;
   const today = startOfDay(new Date());
   const now = new Date();
-  const groups = new Map();
-  for (let i = 0; i < 7; i++) groups.set(dayKey(new Date(today.getTime() + i * 86400000)), []);
-  for (const ev of events) {
-    const showDay = ev.start < today ? today : startOfDay(ev.start);
-    const k = dayKey(showDay);
-    if (groups.has(k)) groups.get(k).push(ev);
-  }
-  const nodes = [];
-  let todayCount = 0;
-  for (const [k, list] of groups) {
-    const isToday = k === dayKey(today);
-    if (!list.length && !isToday) continue;
-    list.sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start));
-    if (isToday) todayCount = list.length;
-    nodes.push(el("div", { class: "day" + (isToday ? " today" : "") }, dayLabel(parseDay(k))));
-    if (!list.length) nodes.push(el("div", { class: "empty" }, "오늘은 일정이 없습니다."));
-    for (const ev of list) {
-      const past = isToday && !ev.allDay && ev.end < now;
-      const time = ev.allDay ? "종일" : ev.start < today ? "계속" : hhmm(ev.start);
+  const first = weekStart(today);
+  if (!calSel || parseDay(calSel) < first || parseDay(calSel) >= addDays(first, CAL_WEEKS * 7)) calSel = dayKey(today);
+
+  const head = el("div", { class: "cal-head" }, WD.map((w, i) => el("div", { class: "cal-wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w)));
+  const cells = [];
+  for (let i = 0; i < CAL_WEEKS * 7; i++) {
+    const d = addDays(first, i);
+    const k = dayKey(d);
+    const list = eventsOn(d);
+    const cls = ["cal-cell", d < today ? "past" : "", k === dayKey(today) ? "today" : "", k === calSel ? "sel" : "",
+      d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : ""].filter(Boolean).join(" ");
+    const label = i === 0 || d.getDate() === 1 ? `${d.getMonth() + 1}/${d.getDate()}` : String(d.getDate());
+    const shown = list.slice(0, 3).map((ev) => {
       const color = /^#[0-9a-f]{6}$/i.test(ev.color || "") ? ev.color : null;
-      const link = safeUrl(ev.link);
-      nodes.push(el("div", { class: "event" + (past ? " past" : "") },
-        el("span", { class: "time" }, time),
-        el("span", { class: "dot", style: color ? `background:${color}` : null }),
-        el("span", { class: "title" },
-          link ? el("a", { href: link, target: "_blank", rel: "noopener" }, ev.title) : ev.title,
-          ev.location ? el("span", { class: "loc" }, ev.location) : null)));
-    }
+      const startsHere = startOfDay(ev.start).getTime() === d.getTime();
+      return el("div", { class: "cal-ev" + (ev.allDay ? " allday" : ""), style: color ? `--c:${color}` : null, title: ev.title },
+        !ev.allDay && startsHere ? el("span", { class: "t" }, hhmm(ev.start) + " ") : null, ev.title);
+    });
+    cells.push(el("div", { class: cls, role: "button", tabindex: "0", "aria-label": `${dayLabel(d)} 일정 ${list.length}개`,
+      onclick: () => { calSel = k; renderEvents(calEvents); },
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); calSel = k; renderEvents(calEvents); } } },
+      el("div", { class: "cal-num" }, el("span", {}, label)),
+      shown,
+      list.length > 3 ? el("div", { class: "cal-more" }, `+${list.length - 3}`) : null));
   }
-  setBody("cal-body", ...nodes);
-  return todayCount;
+
+  // 고른 날의 자세한 일정
+  const sel = parseDay(calSel);
+  const selList = eventsOn(sel);
+  const detail = [el("div", { class: "day" + (calSel === dayKey(today) ? " today" : "") }, dayLabel(sel))];
+  if (!selList.length) detail.push(el("div", { class: "empty" }, "일정이 없습니다."));
+  for (const ev of selList) {
+    const past = !ev.allDay && ev.end < now;
+    const time = ev.allDay ? "종일" : ev.start < sel ? "계속" : hhmm(ev.start);
+    const color = /^#[0-9a-f]{6}$/i.test(ev.color || "") ? ev.color : null;
+    const link = safeUrl(ev.link);
+    detail.push(el("div", { class: "event" + (past ? " past" : "") },
+      el("span", { class: "time" }, time),
+      el("span", { class: "dot", style: color ? `background:${color}` : null }),
+      el("span", { class: "title" },
+        link ? el("a", { href: link, target: "_blank", rel: "noopener" }, ev.title) : ev.title,
+        ev.location ? el("span", { class: "loc" }, ev.location) : null)));
+  }
+  setBody("cal-body", head, el("div", { class: "cal-grid" }, cells), el("div", { class: "cal-detail" }, detail));
+  return eventsOn(today).length;
 }
 
 // ---------- 메일 ----------
@@ -566,6 +594,9 @@ function demoEvents() {
     { title: "휴가", start: at(2, 0, 0), end: at(3, 0, 0), allDay: true, location: "", link: null, color: "#f59e0b" },
     ev("외부 교육", at(1, 14, 0), at(1, 17, 0), { location: "교육장", color: "#9333ea" }),
     ev("치과 예약", at(4, 18, 30), at(4, 19, 0), { color: "#16a34a" }),
+    ev("기록관리 세미나", at(8, 10, 0), at(8, 12, 0), { color: "#9333ea" }),
+    ev("가족 모임", at(10, 18, 0), at(10, 20, 0), { color: "#16a34a" }),
+    ev("월간 보고", at(-1, 16, 0), at(-1, 17, 0)),
   ];
 }
 function demoMail(filter) {
