@@ -144,8 +144,8 @@ async function fetchEvents() {
   });
 }
 
-// 이번 주 일요일부터 3주를 달력으로 보여 줌
-const CAL_WEEKS = 3;
+// 이번 주 일요일부터 4주를 달력으로 보여 줌
+const CAL_WEEKS = 4;
 let calEvents = [];
 let calSel = null;
 let calShift = 0; // 이번 주에서 몇 주 앞(+)/뒤(-)를 보는지

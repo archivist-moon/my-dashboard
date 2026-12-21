@@ -173,7 +173,7 @@ a:hover { text-decoration: underline; }
   .panel { display: flex; flex-direction: column; min-height: 0; }
   .panel-body { flex: 1; min-height: 0; max-height: none; overflow: auto; }
   #panel-cal .panel-body { display: flex; flex-direction: column; overflow: hidden; }
-  .cal-grid { flex: 1; min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .cal-grid { flex: 1; min-height: 0; grid-template-rows: repeat(4, minmax(0, 1fr)); }
   .cal-cell { min-height: 0; overflow: hidden; }
   .cal-detail { flex: none; max-height: 28%; overflow: auto; }
 }
