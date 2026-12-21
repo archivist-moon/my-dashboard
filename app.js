@@ -230,11 +230,11 @@ async function fetchMail(filter) {
   if (!mailAccount) mailAccount = (await g("https://gmail.googleapis.com/gmail/v1/users/me/profile")).emailAddress;
   const p = new URLSearchParams({ q: MAIL_QUERY[filter], maxResults: "20" });
   const list = await g("https://gmail.googleapis.com/gmail/v1/users/me/messages?" + p);
-  const ids = (list.messages || []).map((m) => m.id);
+  const ids = ((list && list.messages) || []).map((m) => m.id);
   const msgs = await Promise.all(ids.map((id) =>
     g(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`).catch(() => null)));
   return {
-    more: !!list.nextPageToken,
+    more: !!(list && list.nextPageToken),
     search: `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailAccount)}#search/${encodeURIComponent(MAIL_QUERY[filter])}`,
     items: msgs.filter(Boolean).map((m) => {
       const h = Object.fromEntries((m.payload.headers || []).map((x) => [x.name.toLowerCase(), x.value]));
@@ -320,7 +320,7 @@ async function mailToTodo(m, btn) {
 async function countUnread(q) {
   if (DEMO) return { n: 1, more: false };
   const r = await g("https://gmail.googleapis.com/gmail/v1/users/me/messages?" + new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }));
-  return { n: (r.messages || []).length, more: !!r.nextPageToken };
+  return { n: ((r && r.messages) || []).length, more: !!(r && r.nextPageToken) };
 }
 const fmtCount = (c) => (c.more ? `${c.n}+` : String(c.n));
 
