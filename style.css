@@ -339,3 +339,21 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .tg-help code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: 12px; }
 .tg-ok { color: #15803d; font-weight: 600; }
 .tg-err { color: var(--danger); }
+
+/* 날씨 */
+button.chip { font: inherit; cursor: pointer; }
+.chip.c-wx { background: #eef6ff; border-color: #cfe1fb; color: #1e3a5f; }
+.chip.c-wx.unset { opacity: .75; }
+.chip.c-wx .mm { color: var(--muted); font-size: 12px; }
+.wx-cities { display: flex; flex-wrap: wrap; gap: 6px; }
+.wx-cities .btn { padding: 4px 10px; font-size: 13px; }
+@media (prefers-color-scheme: dark) { .chip.c-wx { background: #1c2a3d; border-color: #2c4566; color: #cfe1fb; } }
+/* 좁은 PC 화면: 날씨 칩은 기온과 그림만 (자세한 내용은 칩에 마우스를 올리면) */
+@media (min-width: 761px) and (max-width: 1699px) {
+  .chip.c-wx .mm, .chip.c-wx .t, .chip.c-wx .lb { display: none; }
+  #btn-tg .t, #updated { display: none; }
+  .title-row { gap: 10px; }
+  #summary { gap: 6px; }
+  .chip { padding: 4px 9px; }
+  .chip .lb { margin-right: 2px; }
+}

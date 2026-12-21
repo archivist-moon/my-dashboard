@@ -14,6 +14,7 @@
 //   (텔레그램) TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET — wrangler secret put 으로만 등록
 
 import * as Telegram from "./telegram.js";
+import { getWeather, CITIES } from "./weather.js";
 
 const SCOPES = [
   "openid",
@@ -51,6 +52,9 @@ export default {
         case "/api/tg/action":
           if (request.method !== "POST" || !(await checkSession(request, env))) return cors(json({ error: "no_session" }, 401), appOrigin);
           return cors(json(await Telegram.apiAction(request, env, getAccess)), appOrigin);
+        case "/api/weather":
+          if (request.method !== "POST" || !(await checkSession(request, env))) return cors(json({ error: "no_session" }, 401), appOrigin);
+          return cors(json(await apiWeather(request, env)), appOrigin);
         case "/tg/webhook":
           if (request.method !== "POST" || !env.TELEGRAM_BOT_TOKEN) return new Response("no", { status: 404 });
           return await Telegram.webhook(request, env, getAccess);
@@ -174,6 +178,24 @@ async function getAccess(env, full = false) {
   }
   const exp = await cacheAccess(env, tok.access_token, tok.expires_in, tok.scope);
   return full ? { token: tok.access_token, exp, scope: tok.scope || "" } : tok.access_token;
+}
+
+// 날씨 지역 정하기 · 오늘 날씨 받기 (모든 기기와 텔레그램 브리핑이 같은 지역을 씀)
+async function apiWeather(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const s = body.set;
+  if (s === null) await env.DASH.delete("cfg:weather");
+  else if (s && typeof s === "object") {
+    const city = CITIES.find((c) => c[0] === s.name);
+    const lat = city ? city[1] : Number(s.lat), lon = city ? city[2] : Number(s.lon);
+    if (!(lat > 32 && lat < 39.5 && lon > 124 && lon < 132)) return { error: "대한민국 안의 위치만 정할 수 있습니다." };
+    const name = String(s.name || "").slice(0, 20) || "지금 위치";
+    await env.DASH.put("cfg:weather", JSON.stringify({ name, lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }));
+  }
+  const place = await env.DASH.get("cfg:weather", "json");
+  if (!place) return { place: null, cities: CITIES.map((c) => c[0]) };
+  const weather = await getWeather(place).catch(() => null);
+  return { place, weather, cities: CITIES.map((c) => c[0]) };
 }
 
 async function authLogout(request, env) {

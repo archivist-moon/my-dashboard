@@ -881,6 +881,8 @@ function updateSummary() {
   if (over) td.append(el("span", { class: "over" }, `마감 지남 ${over}`));
   parts.push(td);
   if (counts.people != null) parts.push(chip("c-mail", "✉️", "새 메일", "사람 ", num(fmtCount(counts.people)), el("i", { class: "sep" }, "·"), "기록관리 ", num(fmtCount(counts.archive))));
+  const wx = weatherChip();
+  if (wx) parts.push(wx);
   $("summary").replaceChildren(...parts);
 }
 
@@ -912,7 +914,8 @@ async function loadAll() {
     const unread = Promise.all([countUnread(UNREAD_QUERY.people), countUnread(UNREAD_QUERY.archive)])
       .then(([p, a]) => { counts.people = p; counts.archive = a; })
       .catch((e) => { if (e instanceof AuthError) throw e; });
-    await Promise.all([cal, mail, unread, loadTodos()]);
+    const wx = loadWeather().catch((e) => { if (e instanceof AuthError) throw e; });
+    await Promise.all([cal, mail, unread, loadTodos(), wx]);
     updateSummary();
     lastLoad = lastMailLoad = Date.now();
     $("updated").textContent = `${hhmm(new Date())} 갱신`;
@@ -966,6 +969,75 @@ function demoTodos() {
   ];
 }
 
+// ---------- 날씨 (보조 서버가 오픈메테오에서 받아 요약) ----------
+let wxState = JSON.parse(localStorage.getItem("dash.wx") || "null"); // { place, weather, cities }
+async function wxCall(body) {
+  if (DEMO) {
+    const cities = ["서울", "대전", "세종", "성남", "부산", "제주"];
+    if (body.set === null) return { place: null, cities };
+    const name = body.set ? body.set.name || "지금 위치" : (wxState && wxState.place ? wxState.place.name : "대전");
+    return { place: { name }, cities, weather: { place: name, now: -3, sky: "맑음", icon: "☀️", min: -7, max: 4, pop: 60,
+      rain: { from: 15, to: 18, max: 60, snow: false, fromText: "오후 3시", text: "오후 3시~오후 6시 비 예보 (최대 60%)" }, dust: { pm10: 95, pm25: 40, grade: 2, name: "나쁨" } } };
+  }
+  return tgCall("/api/weather", body);
+}
+async function loadWeather() {
+  wxState = await wxCall({});
+  localStorage.setItem("dash.wx", JSON.stringify(wxState));
+  updateSummary();
+}
+function weatherChip() {
+  if (!wxState) return null;
+  const open = () => openWeather();
+  const w = wxState.weather;
+  if (!wxState.place) return el("button", { class: "chip c-wx unset", type: "button", onclick: open }, el("span", { class: "ic" }, "🌤️"), el("span", { class: "lb" }, "날씨 지역 정하기"));
+  if (!w) return el("button", { class: "chip c-wx", type: "button", onclick: open }, el("span", { class: "ic" }, "🌡️"), wxState.place.name + " 날씨를 받지 못했습니다");
+  const tip = [`${w.place} ${w.sky}`, `지금 ${w.now}° · 최저 ${w.min}° / 최고 ${w.max}°`,
+    w.rain ? w.rain.text : `비 올 확률 최대 ${w.pop}%`, w.dust ? `미세먼지 ${w.dust.name} (PM10 ${w.dust.pm10} · PM2.5 ${w.dust.pm25})` : ""].filter(Boolean).join("\n");
+  return el("button", { class: "chip c-wx", type: "button", title: tip + "\n(눌러서 지역 바꾸기)", onclick: open },
+    el("span", { class: "ic", "aria-hidden": "true" }, w.icon),
+    el("span", { class: "lb" }, w.place), el("b", {}, `${w.now}°`),
+    el("span", { class: "mm" }, `${w.min}° / ${w.max}°`),
+    w.rain ? el("span", { class: "warn" }, w.rain.snow ? "🌨️" : "☔", el("span", { class: "t" }, ` ${w.rain.snow ? "눈" : "비"} ${w.rain.fromText || ""}부터`)) : null,
+    w.dust && w.dust.grade >= 2 ? el("span", { class: "over" }, "😷", el("span", { class: "t" }, ` 미세먼지 ${w.dust.name}`)) : null);
+}
+function openWeather() {
+  const dlg = $("tg-dialog");
+  dlg.querySelector(".tg-head b").textContent = "날씨 지역";
+  if (!dlg.open) dlg.showModal();
+  const cities = (wxState && wxState.cities) || [];
+  const cur = wxState && wxState.place ? wxState.place.name : "";
+  const msg = el("p", { class: "muted small tg-msg" });
+  const set = async (val) => {
+    msg.textContent = "바꾸는 중…";
+    try {
+      const r = await wxCall({ set: val });
+      if (r.error) { msg.textContent = r.error; return; }
+      wxState = r; localStorage.setItem("dash.wx", JSON.stringify(r)); updateSummary();
+      dlg.close();
+    } catch (e) {
+      if (e instanceof AuthError) { dlg.close(); return showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요."); }
+      msg.textContent = "바꾸지 못했습니다. (" + e.message + ")";
+    }
+  };
+  const here = () => {
+    if (!navigator.geolocation) { msg.textContent = "이 기기에서는 위치를 알 수 없습니다."; return; }
+    msg.textContent = "위치를 확인하는 중… (위치 권한을 물으면 허용해 주세요)";
+    navigator.geolocation.getCurrentPosition(
+      (p) => set({ name: "지금 위치", lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => { msg.textContent = "위치를 알 수 없습니다. 목록에서 골라 주세요."; },
+      { timeout: 10000, maximumAge: 600000 });
+  };
+  $("tg-body").replaceChildren(
+    el("p", {}, "날씨를 볼 지역을 고르세요. 대시보드와 텔레그램 아침 브리핑에 함께 쓰입니다."),
+    el("div", { class: "wx-cities" }, cities.map((c) => el("button", { class: "btn" + (c === cur ? " primary" : ""), type: "button", onclick: () => set({ name: c }) }, c))),
+    el("div", { class: "tg-row" },
+      el("button", { class: "btn", type: "button", onclick: here }, "📍 지금 있는 곳으로"),
+      cur ? el("button", { class: "btn ghost", type: "button", onclick: () => set(null) }, "날씨 끄기") : null),
+    msg,
+    el("p", { class: "muted small" }, "날씨는 오픈메테오(Open-Meteo)에서 받습니다. 지역 좌표만 보내고 다른 정보는 보내지 않습니다. 미세먼지는 예보 모델 값이라 에어코리아 실측과 다를 수 있습니다."));
+}
+
 // ---------- 텔레그램 브리핑 · 알림 ----------
 async function tgCall(path, body) {
   if (DEMO) return demoTg(path, body);
@@ -988,6 +1060,7 @@ function demoTg(path, body) {
 
 async function openTg() {
   const dlg = $("tg-dialog");
+  dlg.querySelector(".tg-head b").textContent = "텔레그램 브리핑 · 알림";
   if (!dlg.open) dlg.showModal();
   const body = $("tg-body");
   body.replaceChildren(el("p", { class: "muted" }, "확인하는 중…"));

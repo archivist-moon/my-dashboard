@@ -8,6 +8,7 @@
 // KV:  tg:chat(연결된 대화방) · tg:cfg(설정) · tg:sheet(할 일 시트 id) · tg:link:<코드> · tg:briefed:<날짜> · tg:noti:<할일id>:<마감>
 
 import { parseLine, addDaysKey } from "./parse.js";
+import { getWeather, weatherLines } from "./weather.js";
 
 const SHEET_TITLE = "개인 대시보드 할 일";
 const TAB = "할일";
@@ -115,13 +116,17 @@ async function mailCount(env, access, q) {
 // ---------- 1) 아침 브리핑 ----------
 export async function buildBrief(env, access) {
   const now = kst();
-  const [events, todos, people, archive] = await Promise.all([
+  const place = await env.DASH.get("cfg:weather", "json");
+  const [events, todos, people, archive, weather] = await Promise.all([
     todayEvents(env, access, now.key).catch(() => null),
     readTodos(env, access).catch(() => null),
     mailCount(env, access, MAIL_QUERY.people).catch(() => "?"),
     mailCount(env, access, MAIL_QUERY.archive).catch(() => "?"),
+    place ? getWeather(place).catch(() => null) : null,
   ]);
   const L = [`☀️ <b>${dayLabel(now.key)}</b> 데스크 브리핑`, ""];
+  const wl = weatherLines(weather);
+  if (wl.length) L.push(...wl, "");
 
   if (!events) L.push("📅 일정을 불러오지 못했습니다.");
   else if (!events.length) L.push("📅 오늘 일정 없음");
