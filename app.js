@@ -10,16 +10,14 @@ const TAB = "할일";
 const HEADER = ["id", "할 일", "마감일", "완료", "만든 날", "완료한 날", "링크", "구분"];
 const CATS = ["업무", "개인"];
 // 메일 칸: 사람이 보낸 메일 · 기록관리 메일 · 별표 (알림·광고·여행·결제는 Gmail 필터가 받은편지함 밖으로 보냄)
+// 사람·기록관리는 안 읽은 메일만 (읽으면 대시보드에서 빠짐), 별표는 읽어도 계속 보임
 const MAIL_QUERY = {
-  people: "in:inbox category:primary -label:기록관리",
-  archive: "label:기록관리",
+  people: "is:unread in:inbox category:primary -label:기록관리",
+  archive: "is:unread in:inbox label:기록관리",
   starred: "is:starred",
 };
-// 요약 줄의 '새 메일' 개수 (받은편지함에 있는 안 읽은 메일)
-const UNREAD_QUERY = {
-  people: "is:unread " + MAIL_QUERY.people,
-  archive: "is:unread in:inbox label:기록관리",
-};
+// 요약 줄의 '새 메일' 개수
+const UNREAD_QUERY = { people: MAIL_QUERY.people, archive: MAIL_QUERY.archive };
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const $ = (id) => document.getElementById(id);
 
@@ -257,7 +255,7 @@ async function fetchMail(filter) {
 function renderMail(res) {
   const today = startOfDay(new Date());
   if (!res.items.length) {
-    setBody("mail-body", el("div", { class: "empty" }, "해당하는 메일이 없습니다."));
+    setBody("mail-body", el("div", { class: "empty" }, mailFilter === "starred" ? "별표한 메일이 없습니다." : "새 메일이 없습니다."));
     return;
   }
   const nodes = res.items.map((m) => {
@@ -296,7 +294,7 @@ async function mailToTodo(m, btn) {
 
 // 안 읽은 메일을 정확히 셈 (Gmail의 추정치는 부정확해서 목록을 직접 셈, 500통 넘으면 '500+')
 async function countUnread(q) {
-  if (DEMO) return { n: q === UNREAD_QUERY.people ? 2 : 1, more: false };
+  if (DEMO) return { n: 1, more: false };
   const r = await g("https://gmail.googleapis.com/gmail/v1/users/me/messages?" + new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }));
   return { n: (r.messages || []).length, more: !!r.nextPageToken };
 }
@@ -629,7 +627,7 @@ function demoMail(filter) {
   ].map((m) => ({ ...m, link: null }));
   all[0].unread = true;
   all[1].unread = true;
-  const items = filter === "people" ? [all[0], all[3]] : filter === "archive" ? [all[1]] : all.slice(1, 2);
+  const items = filter === "people" ? [all[0]] : filter === "archive" ? [all[1]] : all.slice(1, 2);
   return { more: false, search: null, items };
 }
 function demoTodos() {
