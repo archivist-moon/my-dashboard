@@ -580,11 +580,11 @@ function updateSummary() {
   const num = (n) => el("b", {}, n);
   const parts = [];
   if (counts.events != null) parts.push(chip("c-cal", "📅", "오늘 일정", num(counts.events), "개"));
-  if (counts.people != null) parts.push(chip("c-mail", "✉️", "새 메일", "사람 ", num(fmtCount(counts.people)), el("i", { class: "sep" }, "·"), "기록관리 ", num(fmtCount(counts.archive))));
   const td = chip("c-todo", "📝", "할 일", "업무 ", num(work), el("i", { class: "sep" }, "·"), "개인 ", num(open.length - work));
   if (dueToday) td.append(el("span", { class: "warn" }, `오늘 마감 ${dueToday}`));
   if (over) td.append(el("span", { class: "over" }, `마감 지남 ${over}`));
   parts.push(td);
+  if (counts.people != null) parts.push(chip("c-mail", "✉️", "새 메일", "사람 ", num(fmtCount(counts.people)), el("i", { class: "sep" }, "·"), "기록관리 ", num(fmtCount(counts.archive))));
   $("summary").replaceChildren(...parts);
 }
 
