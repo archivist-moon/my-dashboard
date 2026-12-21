@@ -9,10 +9,16 @@ const SHEET_TITLE = "개인 대시보드 할 일";
 const TAB = "할일";
 const HEADER = ["id", "할 일", "마감일", "완료", "만든 날", "완료한 날", "링크", "구분"];
 const CATS = ["업무", "개인"];
+// 메일 칸: 사람이 보낸 메일 · 기록관리 메일 · 별표 (알림·광고·여행·결제는 Gmail 필터가 받은편지함 밖으로 보냄)
 const MAIL_QUERY = {
-  unread: "is:unread in:inbox",
+  people: "in:inbox category:primary -label:기록관리",
+  archive: "label:기록관리",
   starred: "is:starred",
-  important: "is:important in:inbox newer_than:14d",
+};
+// 요약 줄의 '새 메일' 개수 (받은편지함에 있는 안 읽은 메일)
+const UNREAD_QUERY = {
+  people: "is:unread " + MAIL_QUERY.people,
+  archive: "is:unread in:inbox label:기록관리",
 };
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const $ = (id) => document.getElementById(id);
@@ -170,7 +176,7 @@ function renderEvents(events) {
 }
 
 // ---------- 메일 ----------
-let mailFilter = "unread";
+let mailFilter = ["people", "archive", "starred"].includes(localStorage.getItem("dash.mailFilter")) ? localStorage.getItem("dash.mailFilter") : "people";
 let mailAccount = "";
 
 async function fetchMail(filter) {
@@ -182,7 +188,8 @@ async function fetchMail(filter) {
   const msgs = await Promise.all(ids.map((id) =>
     g(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`).catch(() => null)));
   return {
-    total: list.resultSizeEstimate || ids.length,
+    more: !!list.nextPageToken,
+    search: `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailAccount)}#search/${encodeURIComponent(MAIL_QUERY[filter])}`,
     items: msgs.filter(Boolean).map((m) => {
       const h = Object.fromEntries((m.payload.headers || []).map((x) => [x.name.toLowerCase(), x.value]));
       const from = h.from || "";
@@ -192,6 +199,7 @@ async function fetchMail(filter) {
         subject: h.subject || "(제목 없음)",
         snippet: decodeEntities(m.snippet),
         date: new Date(Number(m.internalDate)),
+        unread: (m.labelIds || []).includes("UNREAD"),
         link: `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailAccount)}#all/${m.threadId}`,
       };
     }),
@@ -201,20 +209,21 @@ async function fetchMail(filter) {
 function renderMail(res) {
   const today = startOfDay(new Date());
   if (!res.items.length) {
-    setBody("mail-body", el("div", { class: "empty" }, mailFilter === "unread" ? "안 읽은 메일이 없습니다." : "해당하는 메일이 없습니다."));
+    setBody("mail-body", el("div", { class: "empty" }, "해당하는 메일이 없습니다."));
     return;
   }
   const nodes = res.items.map((m) => {
     const link = safeUrl(m.link);
     const date = m.date >= today ? hhmm(m.date) : `${m.date.getMonth() + 1}/${m.date.getDate()}`;
-    return el("div", { class: "mail" },
+    return el("div", { class: "mail" + (m.unread ? " unread" : "") },
       el("div", { class: "body" },
         el("div", { class: "row1" }, el("span", { class: "from" }, m.from), el("span", { class: "date" }, date)),
         link ? el("a", { class: "subj", href: link, target: "_blank", rel: "noopener", title: m.subject }, m.subject) : el("span", { class: "subj" }, m.subject),
         el("div", { class: "snip" }, m.snippet)),
       el("button", { class: "btn to-todo", type: "button", title: "이 메일을 할 일로 추가", onclick: (ev) => mailToTodo(m, ev.currentTarget) }, "할 일로"));
   });
-  if (res.total > res.items.length) nodes.push(el("div", { class: "more muted" }, `외 ${res.total - res.items.length}통 더 있음`));
+  const search = safeUrl(res.search);
+  if (res.more && search) nodes.push(el("div", { class: "more" }, el("a", { href: search, target: "_blank", rel: "noopener" }, "Gmail에서 더 보기")));
   setBody("mail-body", ...nodes);
 }
 
@@ -236,6 +245,14 @@ async function mailToTodo(m, btn) {
   await addTodo({ text: m.subject, due: "", link: m.link, cat: $("todo-cat").value });
   btn.textContent = "추가됨";
 }
+
+// 안 읽은 메일을 정확히 셈 (Gmail의 추정치는 부정확해서 목록을 직접 셈, 500통 넘으면 '500+')
+async function countUnread(q) {
+  if (DEMO) return { n: q === UNREAD_QUERY.people ? 2 : 1, more: false };
+  const r = await g("https://gmail.googleapis.com/gmail/v1/users/me/messages?" + new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }));
+  return { n: (r.messages || []).length, more: !!r.nextPageToken };
+}
+const fmtCount = (c) => (c.more ? `${c.n}+` : String(c.n));
 
 // ---------- 할 일 (구글 시트 저장) ----------
 let todos = [];
@@ -474,7 +491,7 @@ function renderTodos() {
 }
 
 // ---------- 요약 · 새로고침 ----------
-const counts = { events: null, mail: null };
+const counts = { events: null, people: null, archive: null };
 
 function updateSummary() {
   const open = todos.filter((t) => !t.done);
@@ -482,7 +499,7 @@ function updateSummary() {
   const dueToday = open.filter((t) => t.due && dueInfo(t.due).diff === 0).length;
   const parts = [];
   if (counts.events != null) parts.push(el("span", {}, "오늘 일정 ", el("b", {}, counts.events), "개"));
-  if (counts.mail != null) parts.push(el("span", {}, "안 읽은 메일 ", el("b", {}, counts.mail), "통"));
+  if (counts.people != null) parts.push(el("span", {}, "새 메일 사람 ", el("b", {}, fmtCount(counts.people)), " · 기록관리 ", el("b", {}, fmtCount(counts.archive))));
   const work = open.filter((t) => t.cat === "업무").length;
   const td = el("span", {}, "할 일 업무 ", el("b", {}, work), " · 개인 ", el("b", {}, open.length - work));
   if (dueToday) td.append(` (오늘 마감 ${dueToday})`);
@@ -512,12 +529,11 @@ async function loadAll() {
       if (e instanceof AuthError) throw e;
       panelError("cal-body", "일정을 불러오지 못했습니다.", loadAll);
     });
-    const mail = loadMail().then(async (res) => {
-      if (!res) return;
-      if (mailFilter === "unread") counts.mail = res.total;
-      else if (!DEMO) counts.mail = (await g("https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX")).messagesUnread;
-    });
-    await Promise.all([cal, mail, loadTodos()]);
+    const mail = loadMail();
+    const unread = Promise.all([countUnread(UNREAD_QUERY.people), countUnread(UNREAD_QUERY.archive)])
+      .then(([p, a]) => { counts.people = p; counts.archive = a; })
+      .catch((e) => { if (e instanceof AuthError) throw e; });
+    await Promise.all([cal, mail, unread, loadTodos()]);
     updateSummary();
     lastLoad = Date.now();
     $("updated").textContent = `${hhmm(new Date())} 갱신`;
@@ -552,8 +568,10 @@ function demoMail(filter) {
     { from: "온라인 서점", subject: "주문하신 상품이 발송되었습니다", snippet: "배송 조회는 아래 링크에서 확인하실 수 있습니다…", date: new Date(now - 26 * 3600000) },
     { from: "스터디 모임", subject: "다음 모임 장소 변경 공지", snippet: "이번 달 모임은 장소가 바뀌었습니다. 확인 부탁드려요…", date: new Date(now - 50 * 3600000) },
   ].map((m) => ({ ...m, link: null }));
-  const items = filter === "unread" ? all : filter === "starred" ? all.slice(1, 2) : all.slice(0, 2);
-  return { total: items.length, items };
+  all[0].unread = true;
+  all[1].unread = true;
+  const items = filter === "people" ? [all[0], all[3]] : filter === "archive" ? [all[1]] : all.slice(1, 2);
+  return { more: false, search: null, items };
 }
 function demoTodos() {
   const d = (n) => dayKey(new Date(Date.now() + n * 86400000));
@@ -589,6 +607,7 @@ function wire() {
   document.querySelectorAll(".mail-tab").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".mail-tab").forEach((x) => x.classList.toggle("active", x === b));
     mailFilter = b.dataset.filter;
+    localStorage.setItem("dash.mailFilter", mailFilter);
     loadMail().catch((e) => { if (e instanceof AuthError) showLogin("로그인이 필요합니다."); });
   }));
   // 화면을 다시 볼 때 2분 넘게 지났으면 갱신, 켜 두면 5분마다 갱신
@@ -600,6 +619,7 @@ function wire() {
 
 (async function init() {
   wire();
+  document.querySelectorAll(".mail-tab").forEach((x) => x.classList.toggle("active", x.dataset.filter === mailFilter));
   if (DEMO) {
     $("demo-banner").hidden = false;
     return loadAll();

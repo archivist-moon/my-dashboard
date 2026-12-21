@@ -113,6 +113,8 @@ a:hover { text-decoration: underline; }
 .mail .snip { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail .to-todo { flex: none; align-self: center; font-size: 12px; padding: 3px 8px; }
 .more { padding: 8px 16px; font-size: 13px; }
+.mail.unread .subj { font-weight: 700; }
+.mail.unread .from::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent, #2563eb); margin-right: 6px; vertical-align: middle; }
 
 /* 업무·개인 구분 */
 :root { --work: #2563eb; --work-soft: #e8efff; --home: #16a34a; --home-soft: #e7f6ec; }
