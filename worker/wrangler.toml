@@ -16,3 +16,11 @@ APP_URL = "https://archivist-moon.github.io/my-dashboard/"
 # 아래 두 값은 저장소가 공개되므로 여기에 적지 않고 비밀값으로 따로 등록합니다.
 #   npx wrangler secret put GOOGLE_CLIENT_SECRET   (클라이언트 보안 비밀)
 #   npx wrangler secret put ALLOWED_EMAIL          (로그인을 허용할 본인 Gmail 주소)
+
+# 텔레그램 아침 브리핑 · 마감 알림을 5분마다 확인
+[triggers]
+crons = ["*/5 * * * *"]
+
+# 텔레그램 봇 비밀값 (저장소에 적지 않음)
+#   TELEGRAM_BOT_TOKEN       BotFather에서 받은 봇 토큰
+#   TELEGRAM_WEBHOOK_SECRET  텔레그램이 보내는 요청인지 확인하는 임의 문자열

@@ -966,12 +966,109 @@ function demoTodos() {
   ];
 }
 
+// ---------- 텔레그램 브리핑 · 알림 ----------
+async function tgCall(path, body) {
+  if (DEMO) return demoTg(path, body);
+  const r = await fetch(WORKER + path, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + session, "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  if (r.status === 401) throw new AuthError();
+  if (!r.ok) throw new Error("보조 서버 응답 오류 " + r.status);
+  return r.json();
+}
+let demoTgState = { linked: false, cfg: { brief: "07:30", lead: 30, briefOn: true, alertOn: true } };
+function demoTg(path, body) {
+  if (path.endsWith("/link")) return { ready: true, bot: "my_desk_bot", linked: demoTgState.linked, url: demoTgState.linked && !body.newCode ? "" : "https://t.me/my_desk_bot?start=demo", cfg: demoTgState.cfg };
+  if (body.action === "unlink") demoTgState.linked = false;
+  if (body.action === "cfg") Object.assign(demoTgState.cfg, body);
+  return { ok: true, cfg: demoTgState.cfg };
+}
+
+async function openTg() {
+  const dlg = $("tg-dialog");
+  if (!dlg.open) dlg.showModal();
+  const body = $("tg-body");
+  body.replaceChildren(el("p", { class: "muted" }, "확인하는 중…"));
+  let st;
+  try {
+    st = await tgCall("/api/tg/link", { sheetId: SheetStore.id || "" });
+  } catch (e) {
+    if (e instanceof AuthError) { dlg.close(); return showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요."); }
+    return body.replaceChildren(el("p", { class: "tg-err" }, "보조 서버에 연결하지 못했습니다. (" + e.message + ")"));
+  }
+  if (!st.ready) {
+    return body.replaceChildren(el("p", {}, "텔레그램 봇이 아직 보조 서버에 등록되지 않았습니다. 봇을 만든 뒤 다시 열어 주세요."));
+  }
+  if (!st.linked) {
+    body.replaceChildren(
+      el("p", {}, "아래 버튼을 누르면 텔레그램이 열립니다. 봇 화면에서 ", el("b", {}, "'시작'"), "을 누르면 이 데스크와 연결됩니다."),
+      el("div", { class: "tg-row" },
+        el("a", { class: "btn primary", href: st.url, target: "_blank", rel: "noopener" }, "텔레그램 연결하기"),
+        el("button", { class: "btn", type: "button", onclick: openTg }, "연결 확인")),
+      el("p", { class: "muted small" }, "연결 버튼은 15분 동안만 쓸 수 있습니다. 시간이 지나면 이 창을 다시 열어 주세요."));
+    return;
+  }
+  const cfg = st.cfg;
+  const briefOn = el("input", { type: "checkbox", checked: cfg.briefOn });
+  const briefAt = el("select", { "aria-label": "브리핑 시각" });
+  for (let m = 5 * 60; m <= 11 * 60; m += 15) {
+    const v = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+    briefAt.append(el("option", { value: v, selected: v === cfg.brief }, timeKo(v)));
+  }
+  if (![...briefAt.options].some((o) => o.value === cfg.brief)) briefAt.prepend(el("option", { value: cfg.brief, selected: true }, timeKo(cfg.brief)));
+  const alertOn = el("input", { type: "checkbox", checked: cfg.alertOn });
+  const lead = el("select", { "aria-label": "몇 분 전" },
+    [10, 15, 30, 60, 120, 180].map((n) => el("option", { value: String(n), selected: n === cfg.lead }, n < 60 ? `${n}분 전` : `${n / 60}시간 전`)));
+  if (![...lead.options].some((o) => +o.value === cfg.lead)) lead.prepend(el("option", { value: String(cfg.lead), selected: true }, `${cfg.lead}분 전`));
+  const msg = el("p", { class: "muted small tg-msg" });
+  const save = async () => {
+    msg.textContent = "저장하는 중…";
+    try {
+      await tgCall("/api/tg/action", { action: "cfg", brief: briefAt.value, lead: Number(lead.value), briefOn: briefOn.checked, alertOn: alertOn.checked });
+      msg.textContent = "저장했습니다.";
+    } catch (e) { msg.textContent = "저장하지 못했습니다. (" + e.message + ")"; }
+  };
+  [briefOn, briefAt, alertOn, lead].forEach((x) => x.addEventListener("change", save));
+  body.replaceChildren(
+    el("p", { class: "tg-ok" }, "✅ 텔레그램과 연결되어 있습니다", st.bot ? ` (@${st.bot})` : "", "."),
+    el("div", { class: "tg-set" },
+      el("label", { class: "chk" }, briefOn, "아침 브리핑"), briefAt,
+      el("span", { class: "muted small" }, "오늘 일정 · 할 일 · 새 메일 수")),
+    el("div", { class: "tg-set" },
+      el("label", { class: "chk" }, alertOn, "마감 알림"), lead,
+      el("span", { class: "muted small" }, "시간을 정한 할 일만")),
+    msg,
+    el("div", { class: "tg-help" },
+      el("b", {}, "텔레그램에서 넣기"),
+      el("div", {}, "그냥 적으면 할 일: ", el("code", {}, "보고서 정리 금요일 오후 3시")),
+      el("div", {}, "맨 앞에 '일정': ", el("code", {}, "일정 기록관리 회의 내일 2시~3시반")),
+      el("div", {}, "개인 할 일은 ", el("code", {}, "#개인"), "을 붙이면 됩니다. 넣은 뒤 '되돌리기' 버튼으로 취소할 수 있습니다.")),
+    el("div", { class: "tg-row" },
+      el("button", { class: "btn", type: "button", onclick: async (e) => {
+        e.target.disabled = true; msg.textContent = "보내는 중…";
+        try { const r = await tgCall("/api/tg/action", { action: "test" }); msg.textContent = r.ok ? "텔레그램으로 브리핑을 보냈습니다." : (r.error || "보내지 못했습니다."); }
+        catch (err) { msg.textContent = "보내지 못했습니다. (" + err.message + ")"; }
+        e.target.disabled = false;
+      } }, "지금 브리핑 받아 보기"),
+      el("button", { class: "btn ghost", type: "button", onclick: async () => {
+        if (!confirm("텔레그램 연결을 끊을까요? 브리핑과 알림이 더 오지 않습니다.")) return;
+        await tgCall("/api/tg/action", { action: "unlink" });
+        openTg();
+      } }, "연결 끊기")),
+    el("p", { class: "muted small" }, "메일은 개수만 보내고 제목·내용은 텔레그램으로 보내지 않습니다. 일정·할 일 제목은 텔레그램을 거쳐 전달됩니다."));
+}
+
 // ---------- 시작 ----------
 let newTodoTime = null;
 function wire() {
   newTodoTime = todoTimePicker("", "todo-time");
   $("todo-due").after(newTodoTime.node);
   $("btn-refresh").addEventListener("click", loadAll);
+  $("btn-tg").addEventListener("click", openTg);
+  $("tg-close").addEventListener("click", () => $("tg-dialog").close());
+  $("tg-dialog").addEventListener("click", (e) => { if (e.target === $("tg-dialog")) $("tg-dialog").close(); });
   $("btn-logout").addEventListener("click", logout);
   $("btn-login").addEventListener("click", () => { location.href = WORKER + "/auth/start"; });
   $("todo-form").addEventListener("submit", (e) => {

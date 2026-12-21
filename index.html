@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-180.png">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
   <header class="top">
@@ -23,6 +23,7 @@
     </div>
     <div class="top-actions">
       <span id="updated" class="muted"></span>
+      <button id="btn-tg" class="btn" type="button" title="텔레그램 브리핑·알림">텔레그램</button>
       <button id="btn-refresh" class="btn" type="button" title="새로고침">새로고침</button>
       <button id="btn-logout" class="btn ghost" type="button" hidden>로그아웃</button>
     </div>
@@ -81,7 +82,12 @@
     </section>
   </main>
 
-  <script src="config.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <dialog id="tg-dialog" class="tg-dialog">
+    <div class="tg-head"><b>텔레그램 브리핑 · 알림</b><button type="button" class="btn ghost" id="tg-close" aria-label="닫기">닫기</button></div>
+    <div id="tg-body"></div>
+  </dialog>
+
+  <script src="config.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 // 개인 대시보드 보조 서버 (Cloudflare Worker)
 // 하는 일: 구글 로그인을 한 번 받아 두고(refresh token 보관),
 //          대시보드가 요청할 때마다 짧게 쓰는 접근 토큰을 새로 발급해 준다.
-// 메일·일정 내용은 이 서버를 거치지 않는다. 브라우저가 구글에서 직접 받는다.
+// 대시보드 화면의 메일·일정은 이 서버를 거치지 않는다. 브라우저가 구글에서 직접 받는다.
+// 텔레그램 봇(telegram.js)을 연결하면, 이 서버가 브리핑·마감 알림을 위해 일정·할 일·메일 개수를 읽고
+// 텔레그램에서 받은 할 일·일정을 구글 시트·캘린더에 넣는다. 메일 제목·내용은 보내지 않는다.
 //
 // 필요한 설정 (wrangler.toml / 비밀값):
 //   GOOGLE_CLIENT_ID      구글 OAuth 클라이언트 ID
@@ -9,6 +11,9 @@
 //   ALLOWED_EMAIL         로그인을 허용할 구글 계정 1개
 //   APP_URL               대시보드 주소 (예: https://아이디.github.io/저장소/)
 //   KV 바인딩 DASH
+//   (텔레그램) TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET — wrangler secret put 으로만 등록
+
+import * as Telegram from "./telegram.js";
 
 const SCOPES = [
   "openid",
@@ -40,12 +45,27 @@ export default {
           return cors(await apiToken(request, env), appOrigin);
         case "/auth/logout":
           return cors(await authLogout(request, env), appOrigin);
+        case "/api/tg/link":
+          if (request.method !== "POST" || !(await checkSession(request, env))) return cors(json({ error: "no_session" }, 401), appOrigin);
+          return cors(json(await Telegram.apiLink(request, env)), appOrigin);
+        case "/api/tg/action":
+          if (request.method !== "POST" || !(await checkSession(request, env))) return cors(json({ error: "no_session" }, 401), appOrigin);
+          return cors(json(await Telegram.apiAction(request, env, getAccess)), appOrigin);
+        case "/tg/webhook":
+          if (request.method !== "POST" || !env.TELEGRAM_BOT_TOKEN) return new Response("no", { status: 404 });
+          return await Telegram.webhook(request, env, getAccess);
         default:
           return new Response("개인 대시보드 보조 서버", { status: 200 });
       }
     } catch (e) {
+      // 텔레그램은 실패 응답을 받으면 같은 메시지를 계속 다시 보내므로 200으로 끝냄
+      if (url.pathname === "/tg/webhook") return new Response("ok");
       return cors(json({ error: "server_error" }, 500), appOrigin);
     }
+  },
+  // 5분마다: 아침 브리핑 · 마감 알림
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(Telegram.scheduled(env, getAccess).catch(() => {}));
   },
 };
 
@@ -124,11 +144,19 @@ async function apiToken(request, env) {
   if (request.method !== "POST") return json({ error: "method" }, 405);
   if (!(await checkSession(request, env))) return json({ error: "no_session" }, 401);
 
+  const a = await getAccess(env, true);
+  if (!a) return json({ error: "reauth" }, 401);
+  return json({ access_token: a.token, expires_at: a.exp, scope: a.scope || "" });
+}
+
+// 보관한 접근 토큰을 돌려주고, 곧 만료되면 refresh token으로 새로 받음.
+// full=false면 토큰 문자열만, true면 {token, exp, scope}. 실패하면 null.
+async function getAccess(env, full = false) {
   const cached = await env.DASH.get("access", "json");
-  if (cached && cached.scope && cached.exp > Date.now() + 120_000) return json({ access_token: cached.token, expires_at: cached.exp, scope: cached.scope || "" });
+  if (cached && cached.scope && cached.exp > Date.now() + 120_000) return full ? cached : cached.token;
 
   const refresh = await env.DASH.get("refresh_token");
-  if (!refresh) return json({ error: "reauth" }, 401);
+  if (!refresh) return null;
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -142,10 +170,10 @@ async function apiToken(request, env) {
   const tok = await res.json();
   if (!res.ok) {
     if (tok.error === "invalid_grant") await env.DASH.delete("refresh_token");
-    return json({ error: "reauth" }, 401);
+    return null;
   }
   const exp = await cacheAccess(env, tok.access_token, tok.expires_in, tok.scope);
-  return json({ access_token: tok.access_token, expires_at: exp, scope: tok.scope || "" });
+  return full ? { token: tok.access_token, exp, scope: tok.scope || "" } : tok.access_token;
 }
 
 async function authLogout(request, env) {
