@@ -238,3 +238,18 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
   var(--flap); }
 #panel-mail .mail { border-color: rgba(120, 90, 40, .12); }
 #panel-mail .panel-head h2::before { content: "✉️"; font-size: 15px; }
+
+/* 요약 줄: 일정 · 메일 · 할 일을 색깔 상자로 구분 */
+.summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; color: var(--text); font-size: 14px; }
+.chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+.chip .ic { font-size: 13px; }
+.chip .lb { font-weight: 700; margin-right: 4px; }
+.chip b { font-size: 16px; color: var(--text); }
+.chip .sep { font-style: normal; color: var(--muted); margin: 0 4px; }
+.chip .warn, .chip .over { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.chip .warn { color: var(--warn); }
+.chip .over { color: var(--danger); }
+.chip.c-cal { background: var(--cal-band); border-color: transparent; }
+.chip.c-cal .lb { color: var(--cal-band-text); }
+.chip.c-mail { background: var(--paper); border-color: var(--air-blue); }
+.chip.c-todo { background: var(--note); border-color: transparent; box-shadow: 0 1px 2px var(--note-shadow); }
