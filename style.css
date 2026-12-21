@@ -182,3 +182,59 @@ a:hover { text-decoration: underline; }
   .todo-form input[type=text] { flex-basis: auto; }
   .todo-form input[type=date] { flex: none; }
 }
+
+/* ===== 꾸밈: 책상 위 탁상 달력 · 포스트잇 · 편지봉투 ===== */
+:root {
+  --desk: #efe9df;
+  --cal-band: #d9483b; --cal-band-text: #fff; --ring: #4b4f58;
+  --note: #fff3a6; --note-line: rgba(140, 110, 0, .16); --note-hover: rgba(140, 110, 0, .07); --note-shadow: rgba(120, 90, 0, .25);
+  --paper: #fffdf7; --flap: #f4ecdc; --flap-shade: rgba(120, 90, 40, .10); --air-red: #d9483b; --air-blue: #2f5fb3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #15161a;
+    --cal-band: #9e3a31; --cal-band-text: #fbe9e7; --ring: #c9ccd3;
+    --note: #3b3720; --note-line: rgba(255, 236, 140, .14); --note-hover: rgba(255, 236, 140, .06); --note-shadow: rgba(0, 0, 0, .5);
+    --paper: #1f1d19; --flap: #2a2620; --flap-shade: rgba(255, 230, 180, .06); --air-red: #b8483e; --air-blue: #4a6fb8;
+  }
+}
+body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 0, 0, .045) 1px, transparent 1px); background-size: 18px 18px; }
+.panel { box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+.panel-head h2 { display: flex; align-items: center; gap: 6px; }
+
+/* 일정: 탁상 달력 — 빨간 머리띠와 스프링 고리 */
+#panel-cal .panel-head { position: relative; padding-top: 22px; background: var(--cal-band); border-bottom: 0; color: var(--cal-band-text); }
+#panel-cal .panel-head .muted { color: var(--cal-band-text); opacity: .85; }
+#panel-cal .panel-head::before {
+  content: ""; position: absolute; left: 24px; right: 24px; top: 5px; height: 12px;
+  background: radial-gradient(circle at 6px 6px, var(--ring) 0 3.5px, transparent 4px) 0 0 / 28px 12px repeat-x;
+}
+#panel-cal .panel-head h2::before { content: "📅"; font-size: 15px; }
+
+/* 할 일: 포스트잇 — 노란 종이, 위에 테이프, 오른쪽 아래 접힌 모서리 */
+#panel-todo { position: relative; overflow: visible; background: var(--note); border: 0; border-radius: 3px 3px 3px 3px;
+  box-shadow: 0 1px 2px var(--note-shadow), 0 8px 16px -8px var(--note-shadow); }
+#panel-todo::before { content: ""; position: absolute; top: -9px; left: 50%; width: 96px; height: 22px; transform: translateX(-50%) rotate(-2deg);
+  background: rgba(255, 255, 255, .55); border: 1px solid rgba(0, 0, 0, .05); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); z-index: 1; }
+@media (prefers-color-scheme: dark) { #panel-todo::before { background: rgba(255, 255, 255, .14); } }
+#panel-todo::after { content: ""; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; border-bottom-right-radius: 3px;
+  background: linear-gradient(135deg, rgba(0, 0, 0, .10) 0 50%, var(--desk) 50%); }
+#panel-todo .panel-head, #panel-todo .todo-form, #panel-todo .panel-foot, #panel-todo .group-head + .group-head,
+#panel-todo .todo + .group-head, #panel-todo .empty + .group-head { border-color: var(--note-line); }
+#panel-todo .todo:hover { background: var(--note-hover); }
+#panel-todo .done-toggle { background: none; }
+#panel-todo .panel-foot { padding-right: 30px; }
+#panel-todo .todo-form input, #panel-todo .todo-form select, #panel-todo .act, #panel-todo .tab:not(.active) { background: rgba(255, 255, 255, .55); }
+@media (prefers-color-scheme: dark) { #panel-todo .todo-form input, #panel-todo .todo-form select, #panel-todo .act, #panel-todo .tab:not(.active) { background: rgba(0, 0, 0, .2); } }
+#panel-todo .panel-head h2::before { content: "📝"; font-size: 15px; }
+
+/* 메일: 편지봉투 — 항공우편 줄무늬 테두리, 머리에 봉투 덮개 */
+#panel-mail { border: 6px solid transparent; border-radius: 4px; background:
+  linear-gradient(var(--paper), var(--paper)) padding-box,
+  repeating-linear-gradient(135deg, var(--air-red) 0 12px, var(--paper) 12px 18px, var(--air-blue) 18px 30px, var(--paper) 30px 36px) border-box; }
+#panel-mail .panel-head { background:
+  linear-gradient(to top right, transparent calc(50% - .5px), var(--flap-shade) 50%, transparent calc(50% + 1.5px)) left / 50% 100% no-repeat,
+  linear-gradient(to top left, transparent calc(50% - .5px), var(--flap-shade) 50%, transparent calc(50% + 1.5px)) right / 50% 100% no-repeat,
+  var(--flap); }
+#panel-mail .mail { border-color: rgba(120, 90, 40, .12); }
+#panel-mail .panel-head h2::before { content: "✉️"; font-size: 15px; }
