@@ -185,26 +185,26 @@ a:hover { text-decoration: underline; }
 
 /* ===== 꾸밈: 책상 위 탁상 달력 · 포스트잇 · 편지봉투 ===== */
 :root {
-  --desk: #efe9df;
-  --cal-band: #d9483b; --cal-band-text: #fff; --ring: #4b4f58;
-  --note: #fff3a6; --note-line: rgba(140, 110, 0, .16); --note-hover: rgba(140, 110, 0, .07); --note-shadow: rgba(120, 90, 0, .25);
-  --paper: #fffdf7; --flap: #f4ecdc; --flap-shade: rgba(120, 90, 40, .10); --air-red: #d9483b; --air-blue: #2f5fb3;
+  --desk: #f6f3ee;
+  --cal-band: #fbe4e1; --cal-band-text: #b4413a; --ring: #b9bcc3;
+  --note: #fffbdc; --note-line: rgba(140, 110, 0, .16); --note-hover: rgba(140, 110, 0, .07); --note-shadow: rgba(120, 90, 0, .25);
+  --paper: #fffdf7; --flap: #f4ecdc; --flap-shade: rgba(120, 90, 40, .10); --air-red: #f0aaa3; --air-blue: #a9bde3;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --desk: #15161a;
-    --cal-band: #9e3a31; --cal-band-text: #fbe9e7; --ring: #c9ccd3;
-    --note: #3b3720; --note-line: rgba(255, 236, 140, .14); --note-hover: rgba(255, 236, 140, .06); --note-shadow: rgba(0, 0, 0, .5);
-    --paper: #1f1d19; --flap: #2a2620; --flap-shade: rgba(255, 230, 180, .06); --air-red: #b8483e; --air-blue: #4a6fb8;
+    --cal-band: #3a2523; --cal-band-text: #f0b4ad; --ring: #6b6f78;
+    --note: #2e2b1d; --note-line: rgba(255, 236, 140, .14); --note-hover: rgba(255, 236, 140, .06); --note-shadow: rgba(0, 0, 0, .5);
+    --paper: #1f1d19; --flap: #2a2620; --flap-shade: rgba(255, 230, 180, .06); --air-red: #7a3e39; --air-blue: #3d5078;
   }
 }
-body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 0, 0, .045) 1px, transparent 1px); background-size: 18px 18px; }
+body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 0, 0, .03) 1px, transparent 1px); background-size: 18px 18px; }
 .panel { box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
 .panel-head h2 { display: flex; align-items: center; gap: 6px; }
 
 /* 일정: 탁상 달력 — 빨간 머리띠와 스프링 고리 */
 #panel-cal .panel-head { position: relative; padding-top: 22px; background: var(--cal-band); border-bottom: 0; color: var(--cal-band-text); }
-#panel-cal .panel-head .muted { color: var(--cal-band-text); opacity: .85; }
+#panel-cal .panel-head .muted { color: var(--cal-band-text); opacity: .75; }
 #panel-cal .panel-head::before {
   content: ""; position: absolute; left: 24px; right: 24px; top: 5px; height: 12px;
   background: radial-gradient(circle at 6px 6px, var(--ring) 0 3.5px, transparent 4px) 0 0 / 28px 12px repeat-x;
@@ -229,7 +229,7 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 #panel-todo .panel-head h2::before { content: "📝"; font-size: 15px; }
 
 /* 메일: 편지봉투 — 항공우편 줄무늬 테두리, 머리에 봉투 덮개 */
-#panel-mail { border: 6px solid transparent; border-radius: 4px; background:
+#panel-mail { border: 4px solid transparent; border-radius: 4px; background:
   linear-gradient(var(--paper), var(--paper)) padding-box,
   repeating-linear-gradient(135deg, var(--air-red) 0 12px, var(--paper) 12px 18px, var(--air-blue) 18px 30px, var(--paper) 30px 36px) border-box; }
 #panel-mail .panel-head { background:
