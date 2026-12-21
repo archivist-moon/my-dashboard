@@ -27,6 +27,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
 button, input { font: inherit; color: inherit; }
 a { color: var(--accent); text-decoration: none; }
@@ -160,3 +161,24 @@ a:hover { text-decoration: underline; }
 .panel-foot { padding: 6px 16px 10px; text-align: right; border-top: 1px solid var(--line); }
 .empty.small { padding: 6px 16px 8px; font-size: 13px; }
 .panel-foot:has(a[hidden]) { display: none; }
+
+/* 넓은 PC 화면(16:9 등): 스크롤 없이 한 화면에 — 왼쪽 달력, 오른쪽 위 할 일 · 아래 메일 */
+@media (min-width: 1200px) {
+  body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .top { padding: 14px 24px 10px; }
+  .board { flex: 1; min-height: 0; grid-template-columns: 1.75fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  #panel-cal { grid-column: 1; grid-row: 1 / span 2; }
+  #panel-todo { grid-column: 2; grid-row: 1; }
+  #panel-mail { grid-column: 2; grid-row: 2; }
+  .panel { display: flex; flex-direction: column; min-height: 0; }
+  .panel-body { flex: 1; min-height: 0; max-height: none; overflow: auto; }
+  #panel-cal .panel-body { display: flex; flex-direction: column; overflow: hidden; }
+  .cal-grid { flex: 1; min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .cal-cell { min-height: 0; overflow: hidden; }
+  .cal-detail { flex: none; max-height: 28%; overflow: auto; }
+}
+@media (min-width: 1500px) {
+  .todo-form { flex-wrap: nowrap; }
+  .todo-form input[type=text] { flex-basis: auto; }
+  .todo-form input[type=date] { flex: none; }
+}

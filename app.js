@@ -168,7 +168,7 @@ function renderEvents(events) {
     const cls = ["cal-cell", d < today ? "past" : "", k === dayKey(today) ? "today" : "", k === calSel ? "sel" : "",
       d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : ""].filter(Boolean).join(" ");
     const label = i === 0 || d.getDate() === 1 ? `${d.getMonth() + 1}/${d.getDate()}` : String(d.getDate());
-    const shown = list.slice(0, 3).map((ev) => {
+    const shown = list.map((ev) => {
       const color = /^#[0-9a-f]{6}$/i.test(ev.color || "") ? ev.color : null;
       const startsHere = startOfDay(ev.start).getTime() === d.getTime();
       return el("div", { class: "cal-ev" + (ev.allDay ? " allday" : ""), style: color ? `--c:${color}` : null, title: ev.title },
@@ -179,7 +179,7 @@ function renderEvents(events) {
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); calSel = k; renderEvents(calEvents); } } },
       el("div", { class: "cal-num" }, el("span", {}, label)),
       shown,
-      list.length > 3 ? el("div", { class: "cal-more" }, `+${list.length - 3}`) : null));
+      el("div", { class: "cal-more", hidden: true })));
   }
 
   // 고른 날의 자세한 일정
@@ -200,8 +200,28 @@ function renderEvents(events) {
         ev.location ? el("span", { class: "loc" }, ev.location) : null)));
   }
   setBody("cal-body", head, el("div", { class: "cal-grid" }, cells), el("div", { class: "cal-detail" }, detail));
+  fitCal();
   return eventsOn(today).length;
 }
+
+// 칸에 들어가는 만큼만 일정을 보이고 나머지는 '+n'으로 (넓은 화면은 칸 높이에 맞춤, 좁은 화면은 3개까지)
+const WIDE = window.matchMedia("(min-width: 1200px)");
+function fitCal() {
+  document.querySelectorAll(".cal-cell").forEach((c) => {
+    const evs = [...c.querySelectorAll(".cal-ev")];
+    const more = c.querySelector(".cal-more");
+    const setN = (n) => {
+      evs.forEach((e, i) => { e.hidden = i >= n; });
+      more.hidden = n >= evs.length;
+      more.textContent = `+${evs.length - n}`;
+    };
+    let n = WIDE.matches ? evs.length : Math.min(evs.length, 3);
+    setN(n);
+    if (WIDE.matches) while (n > 0 && c.scrollHeight > c.clientHeight + 1) setN(--n);
+  });
+}
+let fitTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitCal, 100); });
 
 // ---------- 메일 ----------
 let mailFilter = ["people", "archive", "starred"].includes(localStorage.getItem("dash.mailFilter")) ? localStorage.getItem("dash.mailFilter") : "people";
