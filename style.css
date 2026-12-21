@@ -253,3 +253,11 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .chip.c-cal .lb { color: var(--cal-band-text); }
 .chip.c-mail { background: var(--paper); border-color: var(--air-blue); }
 .chip.c-todo { background: var(--note); border-color: transparent; box-shadow: 0 1px 2px var(--note-shadow); }
+
+/* 날짜 왼쪽 명패 */
+.title-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.nameplate { display: inline-block; padding: 5px 16px 6px; border-radius: 4px; font-size: 15px; font-weight: 700; letter-spacing: .08em;
+  color: #f3dfae; background: linear-gradient(180deg, #8a6a4a, #6b4f35); border: 1px solid #5a412b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 3px 0 #4a3523, 0 5px 8px rgba(0, 0, 0, .18);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+@media (max-width: 720px) { .nameplate { font-size: 13px; padding: 4px 12px; } }
