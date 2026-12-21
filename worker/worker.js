@@ -125,7 +125,7 @@ async function apiToken(request, env) {
   if (!(await checkSession(request, env))) return json({ error: "no_session" }, 401);
 
   const cached = await env.DASH.get("access", "json");
-  if (cached && cached.exp > Date.now() + 120_000) return json({ access_token: cached.token, expires_at: cached.exp, scope: cached.scope || "" });
+  if (cached && cached.scope && cached.exp > Date.now() + 120_000) return json({ access_token: cached.token, expires_at: cached.exp, scope: cached.scope || "" });
 
   const refresh = await env.DASH.get("refresh_token");
   if (!refresh) return json({ error: "reauth" }, 401);
