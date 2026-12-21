@@ -254,11 +254,17 @@ body { background-color: var(--desk); background-image: radial-gradient(rgba(0, 
 .chip.c-mail { background: var(--paper); border-color: var(--air-blue); }
 .chip.c-todo { background: var(--note); border-color: transparent; box-shadow: 0 1px 2px var(--note-shadow); }
 
-/* 날짜 왼쪽 이름 — 담백한 글씨 + 세로 구분선 */
+/* 날짜 왼쪽 명패 — 무광 짙은 판 + 흰 글씨 + 왼쪽 포인트 선 (요즘 사무실 명패) */
 .title-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.nameplate { display: inline-flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
-.nameplate::after { content: ""; width: 1px; height: 20px; background: var(--line); }
-@media (max-width: 720px) { .nameplate { font-size: 18px; gap: 10px; } .nameplate::after { height: 16px; } }
+.nameplate { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 16px 0 20px; border-radius: 8px;
+  font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #f5f6f8;
+  background: linear-gradient(180deg, #3a3f48, #262a31);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(0, 0, 0, .25), 0 4px 10px -4px rgba(0, 0, 0, .35); }
+.nameplate::before { content: ""; position: absolute; left: 9px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--accent); }
+@media (prefers-color-scheme: dark) {
+  .nameplate { color: #1d2129; background: linear-gradient(180deg, #f3f4f6, #d9dce1); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 0, 0, .4); }
+}
+@media (max-width: 720px) { .nameplate { height: 30px; font-size: 13px; padding: 0 12px 0 17px; } .nameplate::before { left: 8px; top: 8px; bottom: 8px; } }
 
 /* 요약 상자를 날짜 옆 같은 줄에 */
 .top { align-items: center; }
