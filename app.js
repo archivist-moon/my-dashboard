@@ -273,17 +273,41 @@ function renderMail(res) {
   setBody("mail-body", ...nodes);
 }
 
-async function loadMail() {
-  setBody("mail-body", el("div", { class: "loading" }, "메일을 불러오는 중…"));
+async function loadMail(quiet = false) {
+  if (!quiet) setBody("mail-body", el("div", { class: "loading" }, "메일을 불러오는 중…"));
   try {
     const res = await fetchMail(mailFilter);
     renderMail(res);
     return res;
   } catch (e) {
     if (e instanceof AuthError) throw e;
-    panelError("mail-body", "메일을 불러오지 못했습니다.", loadMail);
+    if (!quiet) panelError("mail-body", "메일을 불러오지 못했습니다.", () => loadMail());
     return null;
   }
+}
+
+// 메일 칸과 '새 메일' 개수만 조용히 다시 읽기 (다른 창에서 메일을 읽고 돌아왔을 때)
+let mailRefreshing = false;
+let lastMailLoad = 0;
+async function refreshMail() {
+  if (DEMO || mailRefreshing || loading || $("board").hidden) return;
+  mailRefreshing = true;
+  try {
+    const [, p, a] = await Promise.all([loadMail(true), countUnread(UNREAD_QUERY.people), countUnread(UNREAD_QUERY.archive)]);
+    counts.people = p;
+    counts.archive = a;
+    updateSummary();
+    lastMailLoad = Date.now();
+  } catch (e) {
+    if (e instanceof AuthError) showLogin("로그인이 필요합니다.");
+  } finally {
+    mailRefreshing = false;
+  }
+}
+function onReturn() {
+  if (document.visibilityState !== "visible" || $("board").hidden) return;
+  if (Date.now() - lastLoad > 120_000) return loadAll();
+  if (Date.now() - lastMailLoad > 3_000) setTimeout(refreshMail, 700);
 }
 
 async function mailToTodo(m, btn) {
@@ -589,7 +613,7 @@ async function loadAll() {
       .catch((e) => { if (e instanceof AuthError) throw e; });
     await Promise.all([cal, mail, unread, loadTodos()]);
     updateSummary();
-    lastLoad = Date.now();
+    lastLoad = lastMailLoad = Date.now();
     $("updated").textContent = `${hhmm(new Date())} 갱신`;
   } catch (e) {
     if (e instanceof AuthError) showLogin("로그인이 필요합니다.");
@@ -668,9 +692,8 @@ function wire() {
     loadMail().catch((e) => { if (e instanceof AuthError) showLogin("로그인이 필요합니다."); });
   }));
   // 화면을 다시 볼 때 2분 넘게 지났으면 갱신, 켜 두면 5분마다 갱신
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && Date.now() - lastLoad > 120_000 && !$("board").hidden) loadAll();
-  });
+  document.addEventListener("visibilitychange", onReturn);
+  window.addEventListener("focus", onReturn);
   setInterval(() => { if (document.visibilityState === "visible" && !$("board").hidden) loadAll(); }, 5 * 60_000);
 }
 
