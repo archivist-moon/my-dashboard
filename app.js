@@ -150,7 +150,7 @@ let calEvents = [];
 let calSel = null;
 let calShift = 0; // 이번 주에서 몇 주 앞(+)/뒤(-)를 보는지
 function calFirst() { return addDays(weekStart(new Date()), calShift * 7); }
-// 주 넘기기: n = -1(이전 주) · +1(다음 주) · 0(이번 주로)
+// 주 넘기기: n = -1(이전 주) · +1(다음 주) · 0(오늘로)
 async function calMove(n) {
   calShift = n === 0 ? 0 : calShift + n;
   calEditing = null;
@@ -176,7 +176,7 @@ function updateCalNav() {
   const r = document.getElementById("cal-range");
   if (r) r.textContent = (a.getFullYear() !== new Date().getFullYear() ? a.getFullYear() + ". " : "") + `${md(a)} ~ ${md(b)}`;
   const t = document.getElementById("cal-this");
-  if (t) t.classList.toggle("on", calShift === 0);
+  if (t) t.classList.toggle("on", calShift === 0 && (!calSel || calSel === dayKey(new Date())));
 }
 function weekStart(d) { const s = startOfDay(d); return new Date(s.getFullYear(), s.getMonth(), s.getDate() - (s.getDay() + 6) % 7); }
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -193,6 +193,7 @@ function renderEvents(events) {
   const now = new Date();
   const first = calFirst();
   if (!calSel || parseDay(calSel) < first || parseDay(calSel) >= addDays(first, CAL_WEEKS * 7)) calSel = dayKey(today);
+  updateCalNav();
 
   const head = el("div", { class: "cal-head" }, [1, 2, 3, 4, 5, 6, 0].map((i) => el("div", { class: "cal-wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, WD[i])));
   const cells = [];
